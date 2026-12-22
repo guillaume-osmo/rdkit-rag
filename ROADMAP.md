@@ -19,7 +19,10 @@ measure first, then improve retrieval, then deepen code understanding.
   headers to the code that defines them
 - Plain-English descriptions of RDKit code (shipped, or written locally by
   `rdkit-rag describe`) embedded with the code
-- 217 unit tests, no model download needed to run them
+- An ontology of RDKit concepts linked to their code, used in search and
+  exported as RDF
+- Core functions compared with proved Lean versions
+- 262 unit tests, no model download needed to run them
 
 Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
 ~20 min for a first full index, ~16 s for an update with no changes,
@@ -56,7 +59,10 @@ with qwen3:1.7b.
   Cost: identifier R@10 1.00 -> 0.93 (`MaxMinPicker` fell out of the top
   10). Also putting them in the keyword index helped the built-in set more
   (MRR 0.58) but lowered held-out MRR (0.35), so they are only embedded.
-- [ ] **Remaining concept misses** (R@10 0.63): often the explaining docs
+- [x] **Ontology**: 229 concepts with synonyms, relations and the code that
+  implements them, fused into hybrid search. On 40 blind questions MRR
+  0.43 -> 0.55, R@10 0.70 -> 0.85 (`bge-small`).
+- [ ] **Remaining concept misses** (R@10 0.63 before the ontology): often the explaining docs
   never name the function, or the question uses words the code doesn't
   ("octanol-water partition" for Crippen logP, "drug-likeness" for QED).
   Ideas: a code-specific embedding model; asking a larger local LLM for
@@ -104,7 +110,8 @@ with qwen3:1.7b.
   names bound to a C++ result, and for wrapper code the implementation it
   calls (shown as a pointer, not added to the ranking; rankings unchanged).
 - [ ] **Test ↔ implementation links**: connect Catch2 `TEST_CASE`s and Python
-  tests to the functions they exercise.
+  tests to the functions they exercise. Links by name are in the RDF export
+  (`rr:exercises`); not used in search yet.
 
 ## Phase 3: Day-to-day usability
 

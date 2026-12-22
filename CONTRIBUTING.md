@@ -49,7 +49,10 @@ neither the RDKit repository nor a model download, nor Ollama.
    against a pinned RDKit commit (`rdkit_commit` in that file). Please don't
    edit their relevant locations to make a result look better; if a label
    is wrong, fix it in a separate pull request that explains why.
-4. Update `README.md` and `CHANGELOG.md` (under "Unreleased") when you change
+5. If you edit the ontology, run `rdkit-rag ontology check` with an index of
+   RDKit. If you change a function listed in `lean/README.md`, change its Lean
+   version too; CI compares them.
+6. Update `README.md` and `CHANGELOG.md` (under "Unreleased") when you change
    user-visible behavior.
 
 ## Code style

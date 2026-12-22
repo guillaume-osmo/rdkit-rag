@@ -52,8 +52,11 @@ class AnswerResult:
 
 def describe_pair(result: SearchResult) -> list[str]:
     """Lines linking a result to its Python or C++ counterpart: the Python
-    names bound to it and, for wrapper code, the implementation it calls."""
+    names bound to it and, for wrapper code, the implementation it calls. The
+    concepts it implements come first."""
     lines = []
+    if result.concepts:
+        lines.append(f"Concepts:\n{', '.join(result.concepts)}")
     if result.python_names:
         lines.append(f"Python:\n{', '.join(result.python_names)}")
     if result.calls is not None:

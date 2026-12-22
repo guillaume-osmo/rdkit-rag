@@ -19,6 +19,7 @@ import hashlib
 import json
 import re
 from collections import Counter
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -41,6 +42,7 @@ _TEST_DIRS = frozenset({"test", "tests", "testing", "test_data", "testdata", "be
 _TEST_NAME_RES = (
     re.compile(r"^(test|catch_)", re.IGNORECASE),  # testFoo.cpp, catch_mol.cpp
     re.compile(r"_tests?(_|\d|$)", re.IGNORECASE),  # rough_test.py, cxsmiles_test.cpp
+    re.compile(r"_catch(_|\d|$)", re.IGNORECASE),  # file_parsers_catch.cpp (Catch2)
     re.compile(r"Test"),  # UnitTestChem.py, MolOpsTest.cpp (but not "Contest")
     re.compile(r"tests?\d*$"),  # molopstest.cpp, smitest1.cpp
 )
@@ -76,7 +78,7 @@ _VOWELS = frozenset("aeiou")
 _MIN_STEM = 4
 
 
-def _stem(token: str) -> str:
+def stem(token: str) -> str:
     """Crude suffix-stripping stemmer, applied identically to the index and
     the query, so related forms meet: kekulization / kekulize / kekulized
     -> "kekul", parser / parse / parsing -> "pars", fingerprints ->
@@ -110,10 +112,10 @@ def tokenize(text: str) -> list[str]:
         word = match.group(0)
         whole = word.lower().strip("_")
         if _keep(whole):
-            tokens.append(_stem(whole))
+            tokens.append(stem(whole))
         parts = [p.lower() for piece in word.split("_") for p in _CAMEL_PART_RE.findall(piece)]
         if len(parts) > 1:
-            tokens.extend(_stem(p) for p in parts if _keep(p))
+            tokens.extend(stem(p) for p in parts if _keep(p))
     return tokens
 
 
@@ -135,7 +137,7 @@ def is_test_path(path: str) -> bool:
 
 # Bump whenever tokenization, stemming or weighting changes, so cached
 # keyword indexes built by older code are rebuilt automatically.
-KEYWORD_INDEX_VERSION = 2
+KEYWORD_INDEX_VERSION = 3
 
 
 def chunks_fingerprint(chunks: list[Chunk]) -> str:
@@ -242,8 +244,11 @@ def reciprocal_rank_fusion(rankings: list[list[int]], k: int = RRF_K) -> list[tu
     Ranks are used instead of raw scores because cosine similarities and
     BM25 scores are on unrelated scales.
     """
-    fused: dict[int, float] = {}
+    # Exact fractions: with three or more rankings, adding floats in another
+    # order rounds differently, so equal scores would not always tie.
+    fused: dict[int, Fraction] = {}
     for ranking in rankings:
         for rank, idx in enumerate(ranking, start=1):
-            fused[idx] = fused.get(idx, 0.0) + 1.0 / (k + rank)
-    return sorted(fused.items(), key=lambda item: (-item[1], item[0]))
+            fused[idx] = fused.get(idx, Fraction(0)) + Fraction(1, k + rank)
+    ordered = sorted(fused.items(), key=lambda item: (-item[1], item[0]))
+    return [(idx, float(score)) for idx, score in ordered]

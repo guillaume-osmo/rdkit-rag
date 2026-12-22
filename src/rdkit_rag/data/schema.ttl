@@ -1,0 +1,79 @@
+# The classes and properties of the rdkit-rag ontology (OWL 2, on top of SKOS).
+# `rdkit-rag ontology export` writes this, then the concepts and code.
+
+@prefix rr: <https://github.com/rezabagher/rdkit-rag/ontology#> .
+@prefix concept: <https://github.com/rezabagher/rdkit-rag/ontology/concept/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+rr:scheme a owl:Ontology, skos:ConceptScheme ;
+    rdfs:label "Semantic ontology of RDKit"@en ;
+    rdfs:comment "Cheminformatics concepts and the RDKit code that implements them. Independent of the RDKit project."@en .
+
+# --- concepts ---
+
+rr:Concept a owl:Class ; rdfs:subClassOf skos:Concept ;
+    rdfs:comment "A cheminformatics concept."@en .
+rr:Entity a owl:Class ; rdfs:subClassOf rr:Concept ;
+    rdfs:comment "A chemical thing or structural feature."@en .
+rr:Representation a owl:Class ; rdfs:subClassOf rr:Concept ;
+    rdfs:comment "A data structure, line notation or file format."@en .
+rr:Process a owl:Class ; rdfs:subClassOf rr:Concept ;
+    rdfs:comment "Something RDKit does: an operation or algorithm."@en .
+rr:Property a owl:Class ; rdfs:subClassOf rr:Concept ;
+    rdfs:comment "A value computed for a molecule, atom, or set of them."@en .
+rr:Resource a owl:Class ; rdfs:subClassOf rr:Concept ;
+    rdfs:comment "A table, rule set or parameter set."@en .
+[] a owl:AllDisjointClasses ;
+    owl:members ( rr:Entity rr:Representation rr:Process rr:Property rr:Resource ) .
+
+rr:partOf a owl:ObjectProperty, owl:TransitiveProperty ;
+    rdfs:domain rr:Concept ; rdfs:range rr:Concept ;
+    rdfs:comment "The subject is a step or component of the object."@en .
+rr:requires a owl:ObjectProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( rr:Process rr:Property ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( rr:Process rr:Property rr:Resource ) ] ;
+    rdfs:comment "The subject uses the object to do its work."@en .
+rr:hasInput a owl:ObjectProperty ;
+    rdfs:domain rr:Process ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( rr:Entity rr:Representation ) ] .
+rr:hasOutput a owl:ObjectProperty ;
+    rdfs:domain rr:Process ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( rr:Entity rr:Representation rr:Property ) ] .
+
+# --- code ---
+
+rr:CodeLocation a owl:Class ;
+    rdfs:comment "A source file, or a function or class in one."@en .
+rr:PythonName a owl:Class ;
+    rdfs:comment "A name bound in RDKit's Python API."@en .
+rr:Passage a owl:Class ;
+    rdfs:comment "A section of documentation, a header or a test."@en .
+rr:CodeLocation owl:disjointWith rr:Concept, rr:PythonName, rr:Passage .
+
+rr:implementedBy a owl:ObjectProperty ;
+    rdfs:domain rr:Concept ; rdfs:range rr:CodeLocation ;
+    owl:inverseOf rr:implements .
+rr:implements a owl:ObjectProperty .
+rr:inFile a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rr:CodeLocation ; rdfs:range rr:CodeLocation .
+rr:bindsTo a owl:ObjectProperty ;
+    rdfs:domain rr:PythonName ; rdfs:range rr:CodeLocation ;
+    rdfs:comment "The Python name calls this C++ code."@en .
+rr:wraps a owl:ObjectProperty ;
+    rdfs:domain rr:CodeLocation ; rdfs:range rr:CodeLocation ;
+    rdfs:comment "Boost.Python wrapper code and the implementation it calls."@en .
+rr:documents a owl:ObjectProperty ;
+    rdfs:domain rr:Passage ; rdfs:range rr:CodeLocation ;
+    rdfs:comment "The passage mentions the function by name (found by name, not by parsing)."@en .
+rr:exercises a owl:ObjectProperty ;
+    rdfs:domain rr:Passage ; rdfs:range rr:CodeLocation ;
+    rdfs:comment "The test mentions the function by name (found by name, not by parsing)."@en .
+
+rr:path a owl:DatatypeProperty ; rdfs:range xsd:string .
+rr:symbol a owl:DatatypeProperty ; rdfs:domain rr:CodeLocation ; rdfs:range xsd:string .
+rr:startLine a owl:DatatypeProperty ; rdfs:range xsd:integer .
+rr:endLine a owl:DatatypeProperty ; rdfs:range xsd:integer .

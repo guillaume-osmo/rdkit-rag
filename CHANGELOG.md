@@ -8,6 +8,19 @@ All notable changes to rdkit-rag are listed here. The format follows
 
 ### Added
 
+- An ontology of 229 RDKit concepts, their relations and the code that
+  implements them. Hybrid search merges in the code of the concepts a question
+  names, and results show the concepts they implement. On 40 blind questions,
+  hybrid MRR 0.43 -> 0.55 and R@10 0.70 -> 0.85 with `bge-small`; MRR
+  0.38 -> 0.57 and R@10 0.75 -> 0.85 with `bge-base`.
+  `RDKIT_RAG_ONTOLOGY=off` turns it off.
+
+- `rdkit-rag ontology show`, `check` and `export` (RDF in Turtle, optionally
+  with the indexed code).
+
+- Lean versions of the core functions with proofs, compared with the Python in
+  the tests (`lean/`).
+
 - Plain-English descriptions of code in the embeddings: `index` embeds each
   implementation chunk together with a one- or two-sentence description.
   Descriptions for 14,157 chunks of RDKit master `1e3589427` (written by
@@ -53,6 +66,13 @@ All notable changes to rdkit-rag are listed here. The format follows
   did before), and 35 of 39 citations point to code in the context.
 
 ### Fixed
+
+- `UFF::constructForceField` and `MMFF::constructForceField` resolved to an
+  unrelated function in `DistGeomUtils.cpp`, so three Python names (such as
+  `MMFFOptimizeMolecule`) pointed to the wrong code.
+- Catch2 test files (`*_catch.cpp`) were ranked as implementation code in
+  keyword search. The keyword index is rebuilt once after upgrading.
+- Equal scores in rank fusion could be ordered by rounding instead of tying.
 
 - Definition links on newer RDKit: the nanobind bindings RDKit added in
   `nbWrap/` directories count as wrapper code, so their helpers no longer

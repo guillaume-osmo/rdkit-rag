@@ -52,11 +52,13 @@ flowchart TD
         qtok["Tokenize the query<br/>(same tokenizer as the index)"]
         bm25["BM25 scoring<br/>top 50 chunks"]
         rrf["Reciprocal rank fusion<br/>score = sum of 1 / (60 + rank)"]
+        concepts["Ontology<br/>concepts named in the question -><br/>the code that implements them, fused in"]
         links["Definition links<br/>code names mentioned in the top 3<br/>doc/header results -> the chunks<br/>that define them, fused in"]
         topk["Top-k chunks<br/>file, symbol, lines"]
         question --> qemb --> cosine --> rrf
         question --> qtok --> bm25 --> rrf
         rrf --> links --> topk
+        question --> concepts --> topk
     end
 
     store -. embeddings .-> cosine
@@ -71,7 +73,7 @@ flowchart TD
 ```
 
 `--mode vector` and `--mode keyword` use only one branch of the retrieval
-step, without fusion or definition links; keyword mode never loads the
+step, without fusion, definition links or the ontology; keyword mode never loads the
 embedding model.
 
 ## Requirements
@@ -257,7 +259,11 @@ is used when there is no binding (`SanitizeMol` -> `MolOps::sanitizeMol`),
 but not instead of one: `HasSubstructMatch` links to `SubstructMatch`, not
 to a `hasSubstructMatch` helper in `RascalMCES.cpp`.
 
-The same mapping is shown with every result, in all search modes and in the
+Finally, it recognizes the **concepts** a question names and merges the code
+that implements them into the ranking, marked `(implements LogP)`; see
+[the ontology](#6-the-ontology).
+
+The Python/C++ mapping is shown with every result, in all search modes and in the
 context `ask` sends to the model. C++ code bound to Python lists its Python
 names, and a wrapper function names the implementation it calls:
 
@@ -410,11 +416,70 @@ that commit.
 rdkit-rag eval eval/heldout_questions.toml
 ```
 
-Concept questions are still the weak spot: about a third don't find the
-implementing code in the top 10.
+The [ontology](#6-the-ontology) was then measured on 40 further concept
+questions (`eval/blind_questions.toml`). An AI model wrote them from the RDKit
+source, and they were not looked at until the ontology and the ranking were
+finished. Hybrid search on RDKit `ce08c344e`:
+
+| 40 blind questions  | R@1  | R@5  | R@10 | MRR  |
+|---------------------|------|------|------|------|
+| bge-small, without  | 0.33 | 0.60 | 0.70 | 0.43 |
+| bge-small, with     | 0.42 | 0.70 | 0.85 | 0.55 |
+| bge-base, without   | 0.28 | 0.53 | 0.75 | 0.38 |
+| bge-base, with      | 0.42 | 0.72 | 0.85 | 0.57 |
+
+With `bge-small`, 13 questions moved up and 7 down; with `bge-base`, 16 up and
+7 down, all by one place except one that left the top 10 (from rank 9). More
+than half of these questions are labelled with a file rather than a function,
+which is easier to hit.
+
+The older question sets rise more: built-in MRR 0.51 -> 0.79 with `bge-small`
+and 0.57 -> 0.76 with `bge-base`, held-out 0.50 -> 0.77 and 0.50 -> 0.65. But
+their questions were known when the ontology was written, so those numbers are
+too optimistic; use the blind ones. For the same reason, the 40 questions are
+no longer blind for any later change.
 
 To evaluate another codebase, write a question set in the same format and
 pass its path: `rdkit-rag eval my_questions.toml`.
+
+### 6. The ontology
+
+`src/rdkit_rag/data/ontology.toml` describes 229 cheminformatics concepts:
+what they are called, how they relate, and which RDKit code implements them.
+
+```toml
+[[concept]]
+id = "smiles-parsing"
+kind = "process"
+label = "SMILES parsing"
+definition = "Turning a SMILES string into a molecule."
+synonyms = ["parse smiles", "read smiles", "molecule from smiles"]
+broader = ["parsing"]
+input = ["smiles"]
+output = ["molecule"]
+code = ["Code/GraphMol/SmilesParse/SmilesParse.cpp", ...]
+```
+
+A concept is an entity, a representation, a process, a property or a resource.
+The relations are `broader`, `part_of`, `requires`, `input`, `output` and
+`related`, and `close_match` / `related_match` point to terms of the public
+ontologies CHEMINF and EDAM.
+
+```bash
+rdkit-rag ontology show "octanol-water partition coefficient"
+rdkit-rag ontology check                    # consistency, and that the code exists
+rdkit-rag ontology export rdkit.ttl         # RDF (Turtle), using SKOS and OWL
+rdkit-rag ontology export rdkit.ttl --code  # with functions, Python names, docs and tests
+```
+
+`check` reports unknown references, cycles, duplicate names, relations between
+the wrong kinds of concept, and code that is no longer in the index. With
+`--code` the export also has every indexed function, the Python names bound to
+it, and the documentation and tests that mention it, about 100,000 statements
+for RDKit. Load it in Protégé or a triple store, or query it with SPARQL.
+
+`RDKIT_RAG_ONTOLOGY=off` turns the ontology off in search. It is specific to
+RDKit and has no effect on other codebases.
 
 ## Running tests
 
@@ -422,15 +487,22 @@ pass its path: `rdkit-rag eval my_questions.toml`.
 pytest
 ```
 
+The core functions also have versions in [Lean](https://lean-lang.org) with
+proved properties (see [lean/README.md](lean/README.md)). If Lean is installed,
+`pytest` checks the proofs and compares both versions on the same inputs;
+otherwise those tests are skipped.
+
 Tests use small fixture strings/files rather than the full RDKit repository,
 and the embedding model is mocked in retrieval tests so no model download
 is required to run the suite.
 
 ## Current limitations
 
-- No reranking step after hybrid retrieval. On the built-in benchmark,
-  plain-English "how does X work" questions find the implementing code in
-  the top 10 about two thirds of the time (identifier questions: 14 of 15).
+- No reranking step after hybrid retrieval. On 40 blind plain-English
+  questions, the implementing code is in the top 10 for 34.
+- The ontology was written by an AI model (Claude) and checked by program, not
+  by a cheminformatics expert. The checks find inconsistencies and missing
+  code, not a wrong definition. It covers the main features of RDKit, not all.
 - The shipped code descriptions were written by a small model
   (`qwen3:1.7b`) and are sometimes vague or wrong (one calls MCS "molecular
   connectivity search"). They only affect ranking, never what is shown as
@@ -444,7 +516,8 @@ is required to run the suite.
   `def("Name", function)` registrations, not with a C++ parser. A Python name
   that several classes bind to different code (e.g. `GetNumAtoms`), or that
   is bound to a lambda, is not resolved.
-- No test-to-implementation relationship detection.
+- Which tests exercise which function is only known by name (in
+  `rdkit-rag ontology export --code`), and not used in search.
 - The index records which embedding model built it, and `search`/`ask`
   always embed queries with that model. Changing `EMBEDDING_MODEL` takes
   effect at the next `rdkit-rag index`, which then re-embeds everything.

@@ -1,7 +1,8 @@
 """Search over the locally stored index: vector (cosine), keyword (BM25), or
 both combined with reciprocal rank fusion ("hybrid", the default). Hybrid
 search also follows code names mentioned in the top documentation and header
-results to their definitions (see linking.py). In every mode, results are
+results to their definitions (see linking.py), and merges in the code of the
+chemistry concepts the question names (see ontology.py). In every mode, results are
 annotated with the Python names bound to them and, for Boost.Python wrapper
 code, the C++ implementation it calls.
 
@@ -20,6 +21,7 @@ from .embeddings import EmbeddingService
 from .keyword import KeywordIndex, chunks_fingerprint, reciprocal_rank_fusion
 from .linking import DefinitionIndex
 from .models import Chunk
+from .ontology import ConceptIndex, load_ontology
 from .store import load_chunks, load_embeddings, load_metadata
 
 SEARCH_MODES = ("hybrid", "vector", "keyword")
@@ -50,6 +52,10 @@ class SearchResult:
     # Hybrid mode: set when this chunk defines a code name mentioned by a
     # documentation or header result, e.g. "findSSSR in Docs/Book/RDKit_Book.rst".
     linked_from: str | None = None
+    # Hybrid mode: the concept named by the question that this chunk implements.
+    concept: str | None = None
+    # All concepts the chunk implements.
+    concepts: list[str] = field(default_factory=list)
     # Python names bound to this C++ code or wrapper (GetSSSR for findSSSR).
     python_names: list[str] = field(default_factory=list)
     # For Boost.Python wrapper code: the implementation it calls.
@@ -88,6 +94,7 @@ class Retriever:
         self._embeddings: np.ndarray | None = None
         self._keyword_index: KeywordIndex | None = None
         self._definitions: DefinitionIndex | None = None
+        self._concepts: ConceptIndex | None = None
 
     @property
     def embedding_service(self) -> EmbeddingService:
@@ -137,6 +144,15 @@ class Retriever:
         return self._definitions
 
     @property
+    def concepts(self) -> ConceptIndex | None:
+        """The ontology connected to the indexed chunks, or None if
+        RDKIT_RAG_ONTOLOGY is off."""
+        if self._concepts is None and self.config.use_ontology:
+            assert self._chunks is not None
+            self._concepts = ConceptIndex(load_ontology(), self._chunks)
+        return self._concepts
+
+    @property
     def chunks(self) -> list[Chunk]:
         """All indexed chunks, in index order."""
         self._load()
@@ -176,6 +192,8 @@ class Retriever:
         results = self._search(query, top_k, mode)
         for result, i in results:
             result.python_names = self.definitions.python_names(i)
+            if self.concepts is not None:
+                result.concepts = [c.label for c in self.concepts.concepts(i)]
             calls = self.definitions.wrapped(i)
             result.calls = self.chunks[calls] if calls is not None else None
         return [result for result, _ in results]
@@ -203,11 +221,13 @@ class Retriever:
             ]
 
         candidates = max(top_k, HYBRID_CANDIDATES)
-        vector_hits = self._vector_hits(query, candidates)
+        # Every chunk by similarity: which part of a file implements a concept
+        # may need ranks beyond the candidates.
+        similar = [i for i, _ in self._vector_hits(query, len(chunks))]
         keyword_hits = self.keyword_index.search(query, candidates)
-        vector_ranks = {i: r for r, (i, _) in enumerate(vector_hits, start=1)}
+        vector_ranks = {i: r for r, i in enumerate(similar[:candidates], start=1)}
         keyword_ranks = {i: r for r, (i, _) in enumerate(keyword_hits, start=1)}
-        fused = reciprocal_rank_fusion([[i for i, _ in vector_hits], [i for i, _ in keyword_hits]])
+        fused = reciprocal_rank_fusion([similar[:candidates], [i for i, _ in keyword_hits]])
 
         # Merge in the definitions of code names that the top doc/header
         # results mention, as a third ranking.
@@ -215,8 +235,11 @@ class Retriever:
         links = {}
         for link in self.definitions.links(ranking):
             links.setdefault(link.definition, link)
-        if links:
-            fused = reciprocal_rank_fusion([ranking, list(links)])
+        # The code of the concepts named in the question is a fourth ranking.
+        implementing = self.concepts.implementing(query, similar) if self.concepts else {}
+        extra = [list(r) for r in (links, implementing) if r]
+        if extra:
+            fused = reciprocal_rank_fusion([ranking, *extra])
 
         def linked_from(i: int) -> str | None:
             link = links.get(i)
@@ -232,6 +255,7 @@ class Retriever:
                     vector_rank=vector_ranks.get(i),
                     keyword_rank=keyword_ranks.get(i),
                     linked_from=linked_from(i),
+                    concept=implementing[i].label if i in implementing else None,
                 ),
                 i,
             )

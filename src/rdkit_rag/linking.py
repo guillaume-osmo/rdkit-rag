@@ -184,14 +184,14 @@ class DefinitionIndex:
                     targets[python_name].add(target)
                     if helper is not None:
                         helpers[python_name].add(helper)
-        self._bound = {key: found.pop() for key, found in targets.items() if len(found) == 1}
+        self.bound = {key: found.pop() for key, found in targets.items() if len(found) == 1}
 
         # For showing Python and C++ code together: the Python names of each
         # implementation and wrapper helper, and the implementation each
         # helper calls.
         self._python_names: dict[int, set[str]] = defaultdict(set)
         helper_targets: dict[int, set[int]] = defaultdict(set)
-        for python_name, target in self._bound.items():
+        for python_name, target in self.bound.items():
             if python_name.startswith("__"):
                 continue  # operators such as __iadd__
             self._python_names[target].add(python_name)
@@ -207,9 +207,11 @@ class DefinitionIndex:
         code, preferring implementation files to headers.
 
         For Q::f, a definition named Q::f fits best; f defined in a file
-        named after Q (a method defined inside its class) or a free function
-        f (Q was a namespace) also fit. A method of another class is never
-        used: ROMol::getNumAtoms must not resolve to CIPMol::getNumAtoms.
+        named after Q (a method defined inside its class), in a directory
+        named after Q (UFF::constructForceField is in ForceFieldHelpers/UFF/)
+        or a free function f (Q was a namespace) also fit, in that order. A
+        method of another class is never used: ROMol::getNumAtoms must not
+        resolve to CIPMol::getNumAtoms.
         """
         *qualifiers, name = qualified_name.split("::")
         found = [i for i in self._cpp.get(name, ()) if not is_wrapper(self._chunks[i].file_path)]
@@ -224,7 +226,7 @@ class DefinitionIndex:
                 if Path(chunk.file_path).stem == owner:
                     return 1
                 if "::" not in chunk.symbol_name and "." not in chunk.symbol_name:
-                    return 2
+                    return 2 if owner in Path(chunk.file_path).parent.parts else 3
                 return None
 
             fits = {i: fit(i) for i in found}
@@ -307,7 +309,7 @@ class DefinitionIndex:
         (SanitizeMol -> MolOps::sanitizeMol).
         """
         direct = self._by_name.get(name.lower())
-        bound = self._bound.get(name)
+        bound = self.bound.get(name)
         if direct is not None:
             chunk = self._chunks[direct]
             assert chunk.symbol_name is not None
@@ -320,6 +322,21 @@ class DefinitionIndex:
                 return direct
         return bound if bound is not None else direct
 
+    def names_in(self, i: int) -> list[str]:
+        """The code names a chunk mentions that have a definition."""
+        names = set(_IDENTIFIER_RE.findall(self._chunks[i].content))
+        # Sorted so that ties are broken the same way on every run.
+        return [
+            name
+            for name in sorted(names)
+            if looks_like_code_name(name) and self.definition(name) is not None
+        ]
+
+    def mentioned(self, i: int) -> set[int]:
+        """The chunks defining the code names a chunk mentions."""
+        found = (self.definition(name) for name in self.names_in(i))
+        return {d for d in found if d is not None and d != i}
+
     def links(self, ranking: list[int]) -> list[Link]:
         """Definitions of the code names mentioned by the top describing
         chunks in a ranking, most often mentioned first."""
@@ -330,13 +347,10 @@ class DefinitionIndex:
         mentions: Counter[str] = Counter()
         first_seen: dict[str, tuple[str, int]] = {}
         for source in sources:
-            names = set(_IDENTIFIER_RE.findall(self._chunks[source].content))
-            # Sorted so that ties are broken the same way on every run.
-            for name in sorted(names):
+            for name in self.names_in(source):
                 key = name.lower()
-                if looks_like_code_name(name) and self.definition(name) is not None:
-                    mentions[key] += 1
-                    first_seen.setdefault(key, (name, source))
+                mentions[key] += 1
+                first_seen.setdefault(key, (name, source))
 
         links = []
         for key, _ in mentions.most_common():

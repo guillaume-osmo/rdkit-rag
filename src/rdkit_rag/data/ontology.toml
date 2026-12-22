@@ -1,0 +1,2130 @@
+# Semantic ontology of RDKit: the concepts of cheminformatics that RDKit
+# implements, how they relate, and which code implements each one.
+#
+# kind       entity          a chemical thing or structural feature
+#            representation  a data structure, line notation or file format
+#            process         something RDKit does (an operation or algorithm)
+#            property        a value computed for a molecule, atom, ...
+#            resource        a table, rule set or parameter set
+#
+# label, synonyms   how a chemist names the concept (used to match questions)
+# broader           more general concepts of the same kind ("is a")
+# part_of           the larger whole of the same kind (kekulization is part of
+#                   sanitization)
+# requires          process/property -> processes, properties, resources it uses
+# input, output     process -> entities, representations, properties
+# related           associated concept; symmetric, so written on one side only
+# code              where it is implemented: "file" or "file#symbol". These are
+#                   entry points, not every helper.
+# close_match       the same idea in a public ontology (CHEMINF, EDAM)
+# related_match     an associated idea there, e.g. the quality a process finds
+#
+# Check edits with: rdkit-rag ontology check   (see CONTRIBUTING.md)
+
+version = "1.0.0"
+
+# --- entities ---------------------------------------------------------------
+
+[[concept]]
+id = "molecule"
+kind = "entity"
+label = "Molecule"
+synonyms = ["compound", "chemical structure", "molecular graph"]
+definition = "A set of atoms connected by bonds, handled as a graph with atoms as nodes and bonds as edges."
+code = ["Code/GraphMol/ROMol.cpp"]
+close_match = ["CHEMINF:000400"]
+
+[[concept]]
+id = "atom"
+kind = "entity"
+label = "Atom"
+definition = "A node of a molecular graph, with element, charge, isotope, hydrogens and chirality."
+part_of = ["molecule"]
+code = ["Code/GraphMol/Atom.cpp"]
+
+[[concept]]
+id = "bond"
+kind = "entity"
+label = "Bond"
+synonyms = ["chemical bond"]
+definition = "An edge of a molecular graph, with an order, direction and stereochemistry."
+part_of = ["molecule"]
+code = ["Code/GraphMol/Bond.cpp"]
+close_match = ["CHEMINF:000063"]
+
+[[concept]]
+id = "dative-bond"
+kind = "entity"
+label = "Dative bond"
+synonyms = ["coordinate bond", "haptic bond", "metal ligand bond"]
+definition = "A bond in which both electrons come from one atom, used for metal complexes; haptic bonds join a metal to several atoms at once."
+broader = ["bond"]
+code = ["Code/GraphMol/MolOps.cpp#hapticBondsToDative", "Code/GraphMol/MolOps.cpp#dativeBondsToHaptic"]
+
+[[concept]]
+id = "ring"
+kind = "entity"
+label = "Ring"
+synonyms = ["cycle", "ring system", "ring membership"]
+definition = "A closed path of bonds in a molecule; ring information records which atoms and bonds belong to which rings."
+part_of = ["molecule"]
+code = ["Code/GraphMol/RingInfo.cpp"]
+close_match = ["CHEMINF:000196"]
+
+[[concept]]
+id = "fragment"
+kind = "entity"
+label = "Molecular fragment"
+synonyms = ["disconnected component", "connected component", "separate fragments"]
+definition = "A connected piece of a molecule, such as each component of a salt."
+part_of = ["molecule"]
+code = ["Code/GraphMol/MolOps.cpp#getMolFrags"]
+
+[[concept]]
+id = "scaffold"
+kind = "entity"
+label = "Molecular scaffold"
+synonyms = ["murcko scaffold", "bemis murcko framework", "core scaffold", "molecular framework"]
+definition = "The rings of a molecule and the linkers between them, without side chains."
+broader = ["fragment"]
+
+[[concept]]
+id = "side-chain"
+kind = "entity"
+label = "Side chain"
+synonyms = ["r group", "substituent", "sidechain"]
+definition = "A group attached to the core of a molecule."
+broader = ["fragment"]
+
+[[concept]]
+id = "functional-group"
+kind = "entity"
+label = "Functional group"
+synonyms = ["functional group hierarchy"]
+definition = "A group of atoms with characteristic reactivity, such as a carboxylic acid or an amine."
+broader = ["fragment"]
+code = ["Code/GraphMol/FilterCatalog/FunctionalGroupHierarchy.cpp", "rdkit/Chem/FunctionalGroups.py", "Contrib/IFG/ifg.py#identify_functional_groups"]
+related_match = ["CHEMINF:000068"]
+
+[[concept]]
+id = "salt"
+kind = "entity"
+label = "Salt or counterion"
+synonyms = ["salt", "counterion", "counter ion", "solvent fragment"]
+definition = "A small charged or neutral component that accompanies the molecule of interest."
+broader = ["fragment"]
+
+[[concept]]
+id = "conformer"
+kind = "entity"
+label = "Conformer"
+synonyms = ["conformation", "3d structure", "3d geometry"]
+definition = "One set of 3D (or 2D) coordinates for the atoms of a molecule."
+part_of = ["molecule"]
+code = ["Code/GraphMol/Conformer.cpp"]
+related_match = ["CHEMINF:000178"]
+
+[[concept]]
+id = "stereocenter"
+kind = "entity"
+label = "Stereocenter"
+synonyms = ["chiral center", "chiral centre", "stereogenic center", "asymmetric atom", "chirality"]
+definition = "An atom whose substituents can be arranged in two or more non-equivalent ways."
+broader = ["atom"]
+
+[[concept]]
+id = "double-bond-stereo"
+kind = "entity"
+label = "Double bond stereochemistry"
+synonyms = ["cis trans", "e z isomer", "double bond geometry"]
+definition = "The cis/trans (E/Z) arrangement of the substituents of a double bond."
+broader = ["bond"]
+code = ["Code/GraphMol/Chirality.cpp#setDoubleBondNeighborDirections", "Code/GraphMol/Chirality.cpp#setBondStereoFromDirections"]
+related_match = ["CHEMINF:000080"]
+
+[[concept]]
+id = "atropisomer"
+kind = "entity"
+label = "Atropisomer"
+synonyms = ["atropisomerism", "hindered rotation", "axial chirality"]
+definition = "Stereochemistry caused by restricted rotation about a single bond."
+broader = ["bond"]
+code = ["Code/GraphMol/Atropisomers.cpp"]
+
+[[concept]]
+id = "nontetrahedral-stereo"
+kind = "entity"
+label = "Non-tetrahedral stereochemistry"
+synonyms = ["octahedral", "square planar", "trigonal bipyramidal"]
+definition = "Stereochemistry of centers with square planar, trigonal bipyramidal or octahedral geometry."
+broader = ["stereocenter"]
+code = ["Code/GraphMol/NontetrahedralStereo.cpp"]
+
+[[concept]]
+id = "stereo-group"
+kind = "entity"
+label = "Enhanced stereochemistry group"
+synonyms = ["stereo group", "enhanced stereo", "relative stereochemistry", "racemic mixture", "and or stereo"]
+definition = "A set of stereocenters whose configuration is absolute, relative (or) or a mixture (and)."
+code = ["Code/GraphMol/StereoGroup.cpp", "Code/GraphMol/Chirality.cpp#simplifyEnhancedStereo"]
+related = ["stereocenter"]
+
+[[concept]]
+id = "tautomer"
+kind = "entity"
+label = "Tautomer"
+synonyms = ["tautomeric form", "proton shift isomer"]
+definition = "One of several forms of a molecule that differ in the position of a hydrogen and of double bonds."
+broader = ["molecule"]
+
+[[concept]]
+id = "stereoisomer"
+kind = "entity"
+label = "Stereoisomer"
+synonyms = ["enantiomer", "diastereomer"]
+definition = "One of several molecules with the same bonds but a different arrangement in space."
+broader = ["molecule"]
+
+[[concept]]
+id = "resonance-structure"
+kind = "entity"
+label = "Resonance structure"
+synonyms = ["mesomer", "resonance form", "resonance"]
+definition = "One of several ways to place the electrons of a conjugated system."
+broader = ["molecule"]
+code = ["Code/GraphMol/Resonance.cpp"]
+
+[[concept]]
+id = "radical"
+kind = "entity"
+label = "Radical"
+synonyms = ["unpaired electron", "radical electron"]
+definition = "An atom with unpaired electrons."
+broader = ["atom"]
+code = ["Code/GraphMol/MolOps.cpp#assignRadicals"]
+
+[[concept]]
+id = "biopolymer"
+kind = "entity"
+label = "Biopolymer"
+synonyms = ["protein", "peptide", "nucleic acid", "amino acid residue", "macromolecule"]
+definition = "A chain of amino acids or nucleotides; atoms carry residue and chain information."
+broader = ["molecule"]
+code = ["Code/GraphMol/MonomerInfo.cpp"]
+
+[[concept]]
+id = "chemical-reaction"
+kind = "entity"
+label = "Chemical reaction"
+synonyms = ["reaction", "reaction template", "chemical transformation"]
+definition = "Reactant and product templates, with atom maps, that describe a transformation."
+code = ["Code/GraphMol/ChemReactions/Reaction.cpp"]
+
+[[concept]]
+id = "synthon-space"
+kind = "entity"
+label = "Synthon space"
+synonyms = ["make on demand library", "chemical space", "ultra large library", "combinatorial chemical space"]
+definition = "A very large virtual library described by reactions and building blocks (synthons) instead of full molecules."
+code = ["Code/GraphMol/SynthonSpaceSearch/SynthonSpace.cpp"]
+
+[[concept]]
+id = "pharmacophore-feature"
+kind = "entity"
+label = "Pharmacophore feature"
+synonyms = ["chemical feature", "hydrogen bond donor acceptor feature", "feature family"]
+definition = "A group of atoms with a role in binding, such as a hydrogen-bond donor or a hydrophobe."
+part_of = ["molecule"]
+code = ["Code/GraphMol/MolChemicalFeatures/MolChemicalFeatureFactory.cpp"]
+
+[[concept]]
+id = "pharmacophore"
+kind = "entity"
+label = "Pharmacophore"
+synonyms = ["3d pharmacophore", "pharmacophore model"]
+definition = "A 3D arrangement of pharmacophore features with distance limits."
+code = ["rdkit/Chem/Pharm3D/Pharmacophore.py"]
+related = ["pharmacophore-feature"]
+
+[[concept]]
+id = "molecular-shape"
+kind = "entity"
+label = "Molecular shape"
+synonyms = ["shape volume", "molecular volume grid"]
+definition = "The volume a conformer occupies, as a grid or as a sum of Gaussians."
+code = ["Code/GraphMol/ShapeHelpers/ShapeEncoder.cpp", "Code/GraphMol/ShapeHelpers/ShapeUtils.cpp"]
+related = ["conformer"]
+
+[[concept]]
+id = "query-feature"
+kind = "entity"
+label = "Query atom or bond"
+synonyms = ["query atom", "query bond", "atom query", "atom list", "wildcard atom"]
+definition = "An atom or bond that stands for a set of allowed atoms or bonds in a substructure query."
+code = ["Code/GraphMol/QueryOps.cpp", "Code/GraphMol/QueryAtom.cpp", "Code/GraphMol/QueryBond.cpp"]
+
+[[concept]]
+id = "generic-group"
+kind = "entity"
+label = "Generic query group"
+synonyms = ["beilstein generic", "generic group", "alkyl or aryl group query", "homology group"]
+definition = "A query atom that stands for a class of groups, such as any alkyl or any heteroaryl."
+broader = ["query-feature"]
+code = ["Code/GraphMol/GenericGroups/GenericGroups.cpp"]
+
+[[concept]]
+id = "substance-group"
+kind = "entity"
+label = "Substance group"
+synonyms = ["sgroup", "s group", "polymer brackets", "polymer repeat unit"]
+definition = "A labelled set of atoms and bonds in a CTAB, used for polymers, data fields and abbreviations."
+part_of = ["molecule"]
+code = ["Code/GraphMol/SubstanceGroup.cpp"]
+
+[[concept]]
+id = "molecule-bundle"
+kind = "entity"
+label = "Molecule bundle"
+synonyms = ["mol bundle", "set of related molecules"]
+definition = "A group of molecules searched as one, such as the isomers of an ambiguous structure."
+code = ["Code/GraphMol/MolBundle.h"]
+
+[[concept]]
+id = "trajectory"
+kind = "entity"
+label = "Molecular trajectory"
+synonyms = ["molecular dynamics trajectory", "md snapshot", "amber trajectory", "gromos trajectory"]
+definition = "A series of coordinate snapshots from a simulation or a minimization."
+code = ["Code/GraphMol/Trajectory/Trajectory.cpp"]
+related = ["conformer"]
+
+# --- representations --------------------------------------------------------
+
+[[concept]]
+id = "smiles"
+kind = "representation"
+label = "SMILES"
+synonyms = ["smiles string", "line notation"]
+definition = "A line notation that writes a molecule as a string."
+close_match = ["CHEMINF:000018", "EDAM:format_1196"]
+
+[[concept]]
+id = "cxsmiles"
+kind = "representation"
+label = "CXSMILES"
+synonyms = ["extended smiles", "chemaxon extensions", "smiles extensions"]
+definition = "SMILES followed by a block of extra data such as coordinates, labels and enhanced stereochemistry."
+broader = ["smiles"]
+code = ["Code/GraphMol/SmilesParse/CXSmilesOps.cpp", "Code/GraphMol/SmilesParse/SmilesWrite.cpp#MolToCXSmiles"]
+
+[[concept]]
+id = "smarts"
+kind = "representation"
+label = "SMARTS"
+synonyms = ["smarts pattern", "query pattern", "substructure query"]
+definition = "A line notation for substructure queries."
+close_match = ["CHEMINF:000019", "EDAM:format_1200"]
+
+[[concept]]
+id = "inchi"
+kind = "representation"
+label = "InChI"
+synonyms = ["inchikey", "international chemical identifier", "inchi key"]
+definition = "The IUPAC International Chemical Identifier, and its hashed form, the InChIKey."
+code = ["External/INCHI-API/inchi.cpp"]
+close_match = ["CHEMINF:000113", "EDAM:format_1197"]
+
+[[concept]]
+id = "molfile"
+kind = "representation"
+label = "Molfile"
+synonyms = ["mol file", "mol block", "ctab", "connection table", "v2000", "v3000"]
+definition = "The MDL connection-table format, V2000 or V3000."
+close_match = ["CHEMINF:000058", "EDAM:format_3815"]
+
+[[concept]]
+id = "sdf"
+kind = "representation"
+label = "SDF"
+synonyms = ["sd file", "sdfile", "structure data file"]
+definition = "A file of molfiles, each followed by named data fields."
+related = ["molfile"]
+close_match = ["EDAM:format_3814"]
+
+[[concept]]
+id = "mol2"
+kind = "representation"
+label = "Mol2"
+synonyms = ["mol2 file", "sybyl", "tripos"]
+definition = "The Tripos Mol2 format."
+code = ["Code/GraphMol/FileParsers/Mol2FileParser.cpp"]
+close_match = ["EDAM:format_3816"]
+
+[[concept]]
+id = "pdb"
+kind = "representation"
+label = "PDB format"
+synonyms = ["pdb file", "protein data bank"]
+definition = "The Protein Data Bank format for macromolecular structures."
+code = ["Code/GraphMol/FileParsers/PDBParser.cpp", "Code/GraphMol/FileParsers/PDBWriter.cpp"]
+close_match = ["EDAM:format_1476"]
+
+[[concept]]
+id = "xyz"
+kind = "representation"
+label = "XYZ format"
+synonyms = ["xyz file", "xyz coordinates"]
+definition = "A plain list of elements and Cartesian coordinates, without bonds."
+code = ["Code/GraphMol/FileParsers/XYZFileParser.cpp", "Code/GraphMol/FileParsers/XYZFileWriter.cpp"]
+close_match = ["EDAM:format_3877"]
+
+[[concept]]
+id = "mae"
+kind = "representation"
+label = "Maestro format"
+synonyms = ["mae file", "schrodinger", "maestro file"]
+definition = "Schrodinger's Maestro structure format."
+code = ["Code/GraphMol/FileParsers/MaeMolSupplier.cpp", "Code/GraphMol/FileParsers/MaeWriter.cpp"]
+
+[[concept]]
+id = "marvin"
+kind = "representation"
+label = "Marvin format"
+synonyms = ["mrv file", "marvin document", "marvinsketch"]
+definition = "ChemAxon's XML-based Marvin document format for molecules and reactions."
+code = ["Code/GraphMol/MarvinParse/MarvinParser.cpp", "Code/GraphMol/MarvinParse/MarvinWriter.cpp"]
+
+[[concept]]
+id = "cdxml"
+kind = "representation"
+label = "ChemDraw format"
+synonyms = ["cdxml", "chemdraw", "cdx file"]
+definition = "ChemDraw's CDXML and CDX formats."
+code = ["Code/GraphMol/FileParsers/CDXMLParser.cpp", "External/ChemDraw/chemdraw.cpp"]
+
+[[concept]]
+id = "cml"
+kind = "representation"
+label = "Chemical Markup Language"
+synonyms = ["cml"]
+definition = "An XML format for chemistry."
+code = ["Code/GraphMol/FileParsers/CMLWriter.cpp"]
+close_match = ["CHEMINF:000111"]
+
+[[concept]]
+id = "sln"
+kind = "representation"
+label = "SLN"
+synonyms = ["sybyl line notation"]
+definition = "SYBYL Line Notation, a string format for molecules and queries."
+code = ["Code/GraphMol/SLNParse/SLNParse.cpp"]
+
+[[concept]]
+id = "tdt"
+kind = "representation"
+label = "TDT format"
+synonyms = ["thor data tree", "daylight tdt"]
+definition = "Daylight's THOR data tree format."
+code = ["Code/GraphMol/FileParsers/TDTMolSupplier.cpp", "Code/GraphMol/FileParsers/TDTWriter.cpp"]
+
+[[concept]]
+id = "tpl"
+kind = "representation"
+label = "TPL format"
+synonyms = ["biocad template", "tpl file"]
+definition = "The BioCad template format with multiple conformers."
+code = ["Code/GraphMol/FileParsers/TplFileParser.cpp", "Code/GraphMol/FileParsers/TplFileWriter.cpp"]
+
+[[concept]]
+id = "biopolymer-sequence"
+kind = "representation"
+label = "Biopolymer sequence notation"
+synonyms = ["fasta", "helm", "peptide sequence", "protein sequence", "dna sequence", "rna sequence"]
+definition = "One-letter sequences, FASTA and HELM strings for peptides and nucleic acids."
+code = ["Code/GraphMol/FileParsers/SequenceParsers.cpp", "Code/GraphMol/FileParsers/SequenceWriters.cpp"]
+
+[[concept]]
+id = "scsr"
+kind = "representation"
+label = "Macromolecule template molfile"
+synonyms = ["scsr", "self contained sequence representation", "monomer template"]
+definition = "A V3000 molfile that describes a biopolymer by monomer templates."
+broader = ["molfile"]
+code = ["Code/GraphMol/FileParsers/SCSRMolFileParser.cpp"]
+
+[[concept]]
+id = "mol-json"
+kind = "representation"
+label = "Molecule JSON"
+synonyms = ["commonchem", "json molecule", "json format", "rdkitjson"]
+definition = "The JSON interchange format for molecules (CommonChem)."
+code = ["Code/GraphMol/MolInterchange/Parser.cpp", "Code/GraphMol/MolInterchange/Writer.cpp"]
+
+[[concept]]
+id = "mol-pickle"
+kind = "representation"
+label = "Binary molecule format"
+synonyms = ["pickle", "binary string", "binary serialization", "compact binary"]
+definition = "RDKit's own compact binary serialization of a molecule."
+code = ["Code/GraphMol/MolPickler.cpp"]
+
+[[concept]]
+id = "png-metadata"
+kind = "representation"
+label = "Molecule metadata in images"
+synonyms = ["png metadata", "structure embedded in image", "svg metadata"]
+definition = "Molecules or reactions stored in the metadata of a PNG or SVG picture so that they can be read back."
+code = ["Code/GraphMol/FileParsers/PNGParser.cpp", "Code/GraphMol/FileParsers/SVGParser.cpp"]
+
+[[concept]]
+id = "reaction-format"
+kind = "representation"
+label = "Reaction file format"
+synonyms = ["rxn file", "rxn block", "reaction smarts", "reaction smiles", "rdf reaction"]
+definition = "Text formats for reactions: reaction SMILES/SMARTS and MDL RXN files."
+code = ["Code/GraphMol/ChemReactions/DaylightParser.cpp", "Code/GraphMol/ChemReactions/MDLParser.cpp", "Code/GraphMol/ChemReactions/ReactionWriter.cpp"]
+
+[[concept]]
+id = "bit-vector"
+kind = "representation"
+label = "Bit vector"
+synonyms = ["bitvect", "bit string", "binary fingerprint"]
+definition = "A fixed-length list of bits, stored densely or sparsely."
+code = ["Code/DataStructs/ExplicitBitVect.cpp", "Code/DataStructs/SparseBitVect.cpp"]
+
+[[concept]]
+id = "count-vector"
+kind = "representation"
+label = "Count vector"
+synonyms = ["sparse integer vector", "count fingerprint", "discrete value vector"]
+definition = "A vector of small integers, often sparse, that stores how often each feature occurs."
+code = ["Code/DataStructs/SparseIntVect.h", "Code/DataStructs/DiscreteValueVect.cpp"]
+
+[[concept]]
+id = "fpb"
+kind = "representation"
+label = "FPB fingerprint file"
+synonyms = ["fpb file", "fps format", "chemfp"]
+definition = "chemfp's binary fingerprint file, read in place for fast similarity searches."
+code = ["Code/DataStructs/FPBReader.cpp", "Code/DataStructs/MultiFPBReader.cpp"]
+
+[[concept]]
+id = "adjacency-matrix"
+kind = "representation"
+label = "Adjacency matrix"
+synonyms = ["connectivity matrix"]
+definition = "A matrix that records which atoms are bonded."
+code = ["Code/GraphMol/Matrices.cpp#getAdjacencyMatrix"]
+close_match = ["CHEMINF:000181"]
+
+[[concept]]
+id = "distance-matrix"
+kind = "representation"
+label = "Topological distance matrix"
+synonyms = ["distance matrix", "bond distance matrix", "graph distance", "interatomic distance matrix"]
+definition = "The number of bonds on the shortest path (or the 3D distance) between every two atoms."
+code = ["Code/GraphMol/Matrices.cpp#getDistanceMat", "Code/GraphMol/Matrices.cpp#get3DDistanceMat"]
+
+[[concept]]
+id = "bounds-matrix"
+kind = "representation"
+label = "Distance bounds matrix"
+synonyms = ["distance bounds", "upper and lower distance limits"]
+definition = "Lower and upper limits on the distance between every two atoms."
+code = ["Code/GraphMol/DistGeomHelpers/BoundsMatrixBuilder.cpp"]
+
+[[concept]]
+id = "grid"
+kind = "representation"
+label = "3D grid"
+synonyms = ["uniform grid", "voxel grid", "cube file"]
+definition = "Values on a regular 3D lattice."
+code = ["Code/Geometry/UniformGrid3D.cpp", "Code/Geometry/UniformRealValueGrid3D.cpp", "Code/Geometry/GridUtils.cpp"]
+
+[[concept]]
+id = "reduced-graph"
+kind = "representation"
+label = "Extended reduced graph"
+synonyms = ["reduced graph", "erg"]
+definition = "A simplified molecular graph in which groups of atoms are replaced by pharmacophore-type nodes."
+code = ["Code/GraphMol/ReducedGraphs/ReducedGraphs.cpp"]
+
+# --- resources --------------------------------------------------------------
+
+[[concept]]
+id = "periodic-table"
+kind = "resource"
+label = "Periodic table"
+synonyms = ["element data", "atomic weight", "covalent radius", "van der waals radius", "isotope mass", "atomic number"]
+definition = "Weights, radii, valences and isotopes of the elements."
+code = ["Code/GraphMol/PeriodicTable.cpp", "Code/GraphMol/atomic_data.cpp"]
+
+[[concept]]
+id = "structural-alerts"
+kind = "resource"
+label = "Structural alert catalog"
+synonyms = ["pains", "brenk filters", "structural alerts", "unwanted substructures", "assay interference compounds", "medicinal chemistry filters", "reactive groups"]
+definition = "Lists of undesirable substructures (PAINS, Brenk, NIH, ZINC) used to flag compounds."
+code = ["Code/GraphMol/FilterCatalog/FilterCatalog.cpp", "Code/GraphMol/FilterCatalog/Filters.cpp"]
+related_match = ["CHEMINF:000430"]
+
+[[concept]]
+id = "torsion-preferences"
+kind = "resource"
+label = "Experimental torsion preferences"
+synonyms = ["torsion library", "crystal structure torsion angles", "etkdg torsions", "csd torsion"]
+definition = "Preferred torsion angles taken from crystal structures, used to embed realistic conformers."
+code = ["Code/GraphMol/ForceFieldHelpers/CrystalFF/TorsionPreferences.cpp"]
+
+[[concept]]
+id = "ring-templates"
+kind = "resource"
+label = "Ring system templates"
+synonyms = ["macrocycle templates", "coordinate templates", "ring drawing templates"]
+definition = "Hand-made 2D layouts for complicated ring systems."
+code = ["Code/GraphMol/Depictor/Templates.cpp"]
+
+[[concept]]
+id = "abbreviation"
+kind = "resource"
+label = "Group abbreviations"
+synonyms = ["abbreviation", "condensed groups", "superatom label"]
+definition = "Short labels such as OMe, Boc or CO2H for common groups."
+code = ["Code/GraphMol/Abbreviations/Abbreviations.cpp", "Code/GraphMol/Abbreviations/AbbreviationsUtils.cpp"]
+
+[[concept]]
+id = "feature-definitions"
+kind = "resource"
+label = "Chemical feature definitions"
+synonyms = ["feature definition file", "fdef"]
+definition = "SMARTS-based rules that define pharmacophore features."
+code = ["Code/GraphMol/MolChemicalFeatures/FeatureParser.cpp"]
+
+# --- reading, writing and checking molecules --------------------------------
+
+[[concept]]
+id = "parsing"
+kind = "process"
+label = "Reading molecules"
+synonyms = ["parse", "read file", "import structure"]
+definition = "Turning text or a file into a molecule."
+output = ["molecule"]
+
+[[concept]]
+id = "smiles-parsing"
+kind = "process"
+label = "SMILES parsing"
+synonyms = ["parse smiles", "read smiles", "molecule from smiles"]
+definition = "Turning a SMILES string into a molecule."
+broader = ["parsing"]
+input = ["smiles"]
+output = ["molecule"]
+code = ["Code/GraphMol/SmilesParse/SmilesParse.cpp", "Code/GraphMol/SmilesParse/SmilesParseOps.cpp"]
+
+[[concept]]
+id = "smarts-parsing"
+kind = "process"
+label = "SMARTS parsing"
+synonyms = ["parse smarts", "read smarts", "query from smarts"]
+definition = "Turning a SMARTS string into a query molecule."
+broader = ["parsing"]
+input = ["smarts"]
+output = ["query-feature"]
+code = ["Code/GraphMol/SmilesParse/SmilesParse.cpp#MolFromSmarts"]
+
+[[concept]]
+id = "molfile-parsing"
+kind = "process"
+label = "Molfile parsing"
+synonyms = ["read molfile", "parse mol block", "read connection table"]
+definition = "Reading a V2000 or V3000 connection table."
+broader = ["parsing"]
+input = ["molfile"]
+output = ["molecule"]
+code = ["Code/GraphMol/FileParsers/MolFileParser.cpp"]
+
+[[concept]]
+id = "mol-supplier"
+kind = "process"
+label = "Reading many molecules"
+synonyms = ["molecule supplier", "read sdf", "iterate over sd file", "read smiles file"]
+definition = "Iterating over the molecules of a file one at a time."
+broader = ["parsing"]
+input = ["sdf"]
+output = ["molecule"]
+code = ["Code/GraphMol/FileParsers/SDMolSupplier.cpp", "Code/GraphMol/FileParsers/ForwardSDMolSupplier.cpp", "Code/GraphMol/FileParsers/SmilesMolSupplier.cpp"]
+
+[[concept]]
+id = "multithreaded-reading"
+kind = "process"
+label = "Multithreaded reading"
+synonyms = ["parallel reading", "multithreaded supplier", "read file in parallel", "multiple threads"]
+definition = "Reading a molecule file with several threads."
+broader = ["mol-supplier"]
+code = ["Code/GraphMol/FileParsers/MultithreadedMolSupplier.cpp", "Code/GraphMol/MolProcessing/MolProcessing.cpp"]
+
+[[concept]]
+id = "writing"
+kind = "process"
+label = "Writing molecules"
+synonyms = ["export structure", "save molecule", "write file"]
+definition = "Turning a molecule into text or a file."
+input = ["molecule"]
+
+[[concept]]
+id = "smiles-writing"
+kind = "process"
+label = "SMILES generation"
+synonyms = ["write smiles", "generate smiles", "canonical smiles", "random smiles"]
+definition = "Writing a molecule as a (canonical) SMILES string."
+broader = ["writing"]
+requires = ["canonicalization"]
+input = ["molecule"]
+output = ["smiles"]
+code = ["Code/GraphMol/SmilesParse/SmilesWrite.cpp#MolToSmiles"]
+related_match = ["CHEMINF:000007"]
+
+[[concept]]
+id = "smarts-writing"
+kind = "process"
+label = "SMARTS generation"
+synonyms = ["write smarts", "smarts string"]
+definition = "Writing a query molecule as a SMARTS string."
+broader = ["writing"]
+output = ["smarts"]
+code = ["Code/GraphMol/SmilesParse/SmartsWrite.cpp#MolToSmarts"]
+
+[[concept]]
+id = "molfile-writing"
+kind = "process"
+label = "Molfile writing"
+synonyms = ["write molfile", "write mol block", "write connection table"]
+definition = "Writing a molecule as a V2000 or V3000 connection table."
+broader = ["writing"]
+output = ["molfile"]
+code = ["Code/GraphMol/FileParsers/MolFileWriter.cpp"]
+
+[[concept]]
+id = "sdf-writing"
+kind = "process"
+label = "SDF writing"
+synonyms = ["write sdf", "write sd file"]
+definition = "Writing molecules and their properties to an SD file."
+broader = ["writing"]
+output = ["sdf"]
+code = ["Code/GraphMol/FileParsers/SDWriter.cpp"]
+
+[[concept]]
+id = "database-loading"
+kind = "process"
+label = "Molecule databases"
+synonyms = ["database cartridge", "postgresql", "sql database", "molecule database"]
+definition = "Storing and searching molecules in a relational database."
+code = ["Code/PgSQL/rdkit/adapter.cpp", "rdkit/Dbase/DbConnection.py", "rdkit/Chem/MolDb/Loader_sa.py"]
+
+[[concept]]
+id = "dataframe-support"
+kind = "process"
+label = "Molecules in data frames"
+synonyms = ["pandas", "dataframe", "data frame", "spreadsheet", "excel"]
+definition = "Showing, loading and saving molecules in pandas data frames."
+code = ["rdkit/Chem/PandasTools.py"]
+
+[[concept]]
+id = "javascript-support"
+kind = "process"
+label = "JavaScript and C interfaces"
+synonyms = ["javascript", "webassembly", "wasm", "web browser", "c interface", "minimallib"]
+definition = "The reduced RDKit library used from JavaScript or plain C."
+code = ["Code/MinimalLib/minilib.cpp", "Code/MinimalLib/cffiwrapper.cpp", "Code/MinimalLib/jswrapper.cpp"]
+
+[[concept]]
+id = "sanitization"
+kind = "process"
+label = "Sanitization"
+synonyms = ["sanitize molecule", "check molecule", "clean up molecule", "chemistry problems", "validate chemistry"]
+definition = "The standard checks and clean-up after a molecule is built: valence, rings, kekulization, aromaticity, hybridization."
+input = ["molecule"]
+output = ["molecule"]
+code = ["Code/GraphMol/MolOps.cpp#sanitizeMol", "Code/GraphMol/MolOps.cpp#detectChemistryProblems", "Code/GraphMol/MolOps.cpp#cleanUp"]
+
+[[concept]]
+id = "valence-model"
+kind = "process"
+label = "Valence calculation"
+synonyms = ["valence", "implicit hydrogens", "explicit valence", "valence error", "allowed valence"]
+definition = "Computing explicit and implicit valence and checking them against the allowed valences of the element."
+part_of = ["sanitization"]
+requires = ["periodic-table"]
+code = ["Code/GraphMol/Atom.cpp#calculateExplicitValence", "Code/GraphMol/Atom.cpp#calculateImplicitValence", "Code/GraphMol/Atom.cpp#Atom::hasValenceViolation"]
+related_match = ["CHEMINF:000098"]
+
+[[concept]]
+id = "kekulization"
+kind = "process"
+label = "Kekulization"
+synonyms = ["kekulize", "kekule structure", "alternating single and double bonds", "alternating bonds"]
+definition = "Replacing aromatic bonds by alternating single and double bonds."
+part_of = ["sanitization"]
+requires = ["ring-perception"]
+code = ["Code/GraphMol/Kekulize.cpp#Kekulize", "Code/GraphMol/Kekulize.cpp#KekulizeFragment"]
+
+[[concept]]
+id = "ring-perception"
+kind = "process"
+label = "Ring perception"
+synonyms = ["find rings", "sssr", "smallest set of smallest rings", "ring finding", "ring detection"]
+definition = "Finding the rings of a molecule, usually the smallest set of smallest rings."
+part_of = ["sanitization"]
+input = ["molecule"]
+output = ["ring"]
+code = ["Code/GraphMol/FindRings.cpp#findSSSR", "Code/GraphMol/FindRings.cpp#symmetrizeSSSR", "Code/GraphMol/FindRings.cpp#fastFindRings"]
+related_match = ["CHEMINF:000522"]
+
+[[concept]]
+id = "aromaticity-perception"
+kind = "process"
+label = "Aromaticity perception"
+synonyms = ["aromaticity", "aromatic rings", "aromaticity model", "huckel rule"]
+definition = "Deciding which rings are aromatic by counting pi electrons."
+part_of = ["sanitization"]
+requires = ["ring-perception"]
+code = ["Code/GraphMol/Aromaticity.cpp#setAromaticity"]
+related_match = ["CHEMINF:000115"]
+
+[[concept]]
+id = "hybridization-assignment"
+kind = "process"
+label = "Hybridization assignment"
+synonyms = ["hybridization", "sp2 sp3", "hybridisation state"]
+definition = "Assigning sp, sp2, sp3 and other hybridization states to atoms."
+part_of = ["sanitization"]
+requires = ["conjugation-detection"]
+code = ["Code/GraphMol/ConjugHybrid.cpp#setHybridization"]
+related_match = ["CHEMINF:000091"]
+
+[[concept]]
+id = "conjugation-detection"
+kind = "process"
+label = "Conjugation detection"
+synonyms = ["conjugated bonds", "conjugation"]
+definition = "Marking the bonds that take part in conjugated systems."
+part_of = ["sanitization"]
+code = ["Code/GraphMol/ConjugHybrid.cpp#setConjugation"]
+
+[[concept]]
+id = "organometallic-cleanup"
+kind = "process"
+label = "Organometallic clean-up"
+synonyms = ["organometallic", "metal complex", "metal containing molecules"]
+definition = "Converting bonds to metals to dative bonds so that valences are correct."
+part_of = ["sanitization"]
+output = ["dative-bond"]
+code = ["Code/GraphMol/MolOps.cpp#cleanUpOrganometallics"]
+
+[[concept]]
+id = "hydrogen-addition"
+kind = "process"
+label = "Adding hydrogens"
+synonyms = ["add hydrogens", "explicit hydrogens", "hydrogen atoms added"]
+definition = "Turning implicit hydrogens into atoms of the graph, with coordinates if asked."
+code = ["Code/GraphMol/AddHs.cpp#addHs"]
+
+[[concept]]
+id = "hydrogen-removal"
+kind = "process"
+label = "Removing hydrogens"
+synonyms = ["remove hydrogens", "strip hydrogens"]
+definition = "Turning explicit hydrogen atoms back into implicit ones."
+code = ["Code/GraphMol/AddHs.cpp#removeHs", "Code/GraphMol/AddHs.cpp#removeAllHs"]
+
+[[concept]]
+id = "canonicalization"
+kind = "process"
+label = "Canonical atom ranking"
+synonyms = ["canonical atom order", "canonicalization", "rank atoms", "symmetry classes", "canonical ranking", "atom symmetry", "equivalent atoms"]
+definition = "Ordering atoms in a way that depends only on the structure, and finding symmetry-equivalent atoms."
+code = ["Code/GraphMol/new_canon.cpp#rankMolAtoms", "Code/GraphMol/Canon.cpp"]
+related_match = ["CHEMINF:000010"]
+
+[[concept]]
+id = "atom-renumbering"
+kind = "process"
+label = "Atom renumbering"
+synonyms = ["renumber atoms", "reorder atoms", "change atom order"]
+definition = "Making a copy of a molecule with its atoms in another order."
+code = ["Code/GraphMol/Renumber.cpp#renumberAtoms", "rdkit/Chem/Randomize.py"]
+
+[[concept]]
+id = "molecule-editing"
+kind = "process"
+label = "Editing molecules"
+synonyms = ["edit molecule", "add atom", "remove atom", "delete bond", "batch edit", "modify molecule"]
+definition = "Adding, removing and replacing atoms and bonds."
+code = ["Code/GraphMol/RWMol.cpp"]
+
+[[concept]]
+id = "bond-perception"
+kind = "process"
+label = "Bond perception from 3D"
+synonyms = ["determine bonds", "bond orders from coordinates", "bonds from xyz", "assign bond orders", "connectivity from coordinates"]
+definition = "Working out bonds and bond orders from atomic coordinates."
+input = ["xyz", "conformer"]
+output = ["bond"]
+code = ["Code/GraphMol/DetermineBonds/DetermineBonds.cpp", "Code/GraphMol/FileParsers/ProximityBonds.cpp"]
+
+[[concept]]
+id = "template-bond-orders"
+kind = "process"
+label = "Bond orders from a template"
+synonyms = ["ligand bond orders from pdb", "bond orders from template"]
+definition = "Copying bond orders from a template molecule, for example to a ligand read from a PDB file."
+broader = ["bond-perception"]
+code = ["rdkit/Chem/AllChem.py#AssignBondOrdersFromTemplate"]
+
+# --- stereochemistry --------------------------------------------------------
+
+[[concept]]
+id = "stereo-perception"
+kind = "process"
+label = "Stereochemistry perception"
+synonyms = ["assign stereochemistry", "find stereocenters", "find chiral centers", "potential stereo", "stereochemistry"]
+definition = "Finding stereocenters and stereo bonds and cleaning up invalid ones."
+output = ["stereocenter", "double-bond-stereo"]
+code = ["Code/GraphMol/Chirality.cpp#assignStereochemistry", "Code/GraphMol/FindStereo.cpp#findPotentialStereo", "rdkit/Chem/__init__.py#FindMolChiralCenters"]
+
+[[concept]]
+id = "cip-labeling"
+kind = "process"
+label = "CIP labeling"
+synonyms = ["cahn ingold prelog", "r s labels", "cip label", "cip code", "stereo descriptors", "absolute configuration"]
+definition = "Assigning R/S and E/Z descriptors with the Cahn-Ingold-Prelog rules."
+requires = ["stereo-perception"]
+code = ["Code/GraphMol/CIPLabeler/CIPLabeler.cpp#assignCIPLabels", "Code/GraphMol/Chirality.cpp#assignAtomCIPRanks"]
+related_match = ["CHEMINF:000024"]
+
+[[concept]]
+id = "stereo-from-3d"
+kind = "process"
+label = "Stereochemistry from 3D"
+synonyms = ["stereochemistry from coordinates", "chirality from 3d", "chirality from structure"]
+definition = "Assigning stereochemistry from the 3D positions of the atoms."
+broader = ["stereo-perception"]
+input = ["conformer"]
+code = ["Code/GraphMol/Chirality.cpp#assignStereochemistryFrom3D", "Code/GraphMol/Chirality.cpp#assignChiralTypesFrom3D"]
+
+[[concept]]
+id = "bond-wedging"
+kind = "process"
+label = "Bond wedging"
+synonyms = ["wedged bonds", "wedge", "hashed bond", "wavy bond", "stereo bonds in drawing"]
+definition = "Choosing which bonds to draw as wedges or hashes to show stereochemistry, and reading them back."
+code = ["Code/GraphMol/WedgeBonds.cpp", "Code/GraphMol/FileParsers/MolFileStereochem.cpp"]
+
+[[concept]]
+id = "meso-detection"
+kind = "process"
+label = "Meso center detection"
+synonyms = ["meso compound", "internal symmetry plane"]
+definition = "Finding pairs of stereocenters that cancel out by symmetry."
+broader = ["stereo-perception"]
+code = ["Code/GraphMol/Chirality.cpp#findMesoCenters"]
+
+[[concept]]
+id = "stereoisomer-enumeration"
+kind = "process"
+label = "Stereoisomer enumeration"
+synonyms = ["enumerate stereoisomers", "all stereoisomers", "unspecified stereocenters"]
+definition = "Generating every stereoisomer of a molecule with unspecified stereochemistry."
+output = ["stereoisomer"]
+requires = ["stereo-perception"]
+code = ["rdkit/Chem/EnumerateStereoisomers.py#EnumerateStereoisomers", "Code/GraphMol/EnumerateStereoisomers/EnumerateStereoisomers.cpp"]
+
+# --- standardization --------------------------------------------------------
+
+[[concept]]
+id = "standardization"
+kind = "process"
+label = "Molecule standardization"
+synonyms = ["standardize molecule", "structure normalization", "parent molecule", "standardisation"]
+definition = "Bringing molecules from different sources into one consistent form."
+input = ["molecule"]
+output = ["molecule"]
+code = ["Code/GraphMol/MolStandardize/MolStandardize.cpp", "Code/GraphMol/MolStandardize/Pipeline.cpp"]
+close_match = ["CHEMINF:000427"]
+
+[[concept]]
+id = "neutralization"
+kind = "process"
+label = "Charge neutralization"
+synonyms = ["neutralize", "uncharge", "remove charges", "neutralise"]
+definition = "Adding or removing protons to make a molecule neutral."
+broader = ["standardization"]
+code = ["Code/GraphMol/MolStandardize/Charge.cpp#Uncharger::unchargeInPlace", "Code/GraphMol/MolStandardize/Charge.cpp#Uncharger::uncharge"]
+
+[[concept]]
+id = "reionization"
+kind = "process"
+label = "Reionization"
+synonyms = ["strongest acid ionizes first", "reionize", "acid base pairs"]
+definition = "Moving protons so that the strongest acids are ionized first."
+broader = ["standardization"]
+code = ["Code/GraphMol/MolStandardize/Charge.cpp#Reionizer::reionizeInPlace"]
+
+[[concept]]
+id = "group-normalization"
+kind = "process"
+label = "Functional group normalization"
+synonyms = ["normalize functional groups", "charge separated nitro", "normalization transforms"]
+definition = "Applying transformations that write groups such as nitro or sulfoxide in one way."
+broader = ["standardization"]
+code = ["Code/GraphMol/MolStandardize/Normalize.cpp"]
+
+[[concept]]
+id = "salt-stripping"
+kind = "process"
+label = "Salt stripping"
+synonyms = ["remove salts", "strip counterions", "desalt", "remove solvent"]
+definition = "Removing salts, counterions and solvents."
+broader = ["standardization"]
+input = ["salt"]
+code = ["rdkit/Chem/SaltRemover.py", "Code/GraphMol/MolStandardize/Fragment.cpp#FragmentRemover::removeInPlace"]
+
+[[concept]]
+id = "largest-fragment"
+kind = "process"
+label = "Largest fragment selection"
+synonyms = ["largest fragment", "biggest component", "main component"]
+definition = "Keeping only the largest component of a mixture."
+broader = ["standardization"]
+input = ["fragment"]
+code = ["Code/GraphMol/MolStandardize/Fragment.cpp#LargestFragmentChooser::chooseInPlace"]
+
+[[concept]]
+id = "metal-disconnection"
+kind = "process"
+label = "Metal disconnection"
+synonyms = ["disconnect metals", "break bonds to metals", "metal bonds"]
+definition = "Breaking covalent bonds to metals and charging the parts."
+broader = ["standardization"]
+code = ["Code/GraphMol/MolStandardize/Metal.cpp"]
+
+[[concept]]
+id = "tautomer-enumeration"
+kind = "process"
+label = "Tautomer enumeration"
+synonyms = ["enumerate tautomers", "canonical tautomer", "tautomer scoring"]
+definition = "Generating the tautomers of a molecule and choosing a canonical one."
+broader = ["standardization"]
+output = ["tautomer"]
+code = ["Code/GraphMol/MolStandardize/Tautomer.cpp"]
+
+[[concept]]
+id = "structure-validation"
+kind = "process"
+label = "Structure validation"
+synonyms = ["validate structure", "check structure for errors", "structure checker", "struchk"]
+definition = "Reporting problems in a structure without changing it."
+code = ["Code/GraphMol/MolStandardize/Validate.cpp", "Code/GraphMol/StructChecker/StructChecker.cpp"]
+close_match = ["CHEMINF:000428"]
+
+[[concept]]
+id = "molecular-hash"
+kind = "process"
+label = "Molecular hashing"
+synonyms = ["molecule hash", "registration hash", "compound registration", "duplicate detection", "find duplicates", "unique identifier"]
+definition = "Computing a key that is equal for molecules considered the same, for registration and duplicate checks."
+code = ["Code/GraphMol/MolHash/hashfunctions.cpp", "rdkit/Chem/RegistrationHash.py"]
+
+# --- searching --------------------------------------------------------------
+
+[[concept]]
+id = "substructure-search"
+kind = "process"
+label = "Substructure search"
+synonyms = ["substructure match", "substructure", "contains fragment", "pattern matching", "subgraph isomorphism", "vf2"]
+definition = "Finding where a query pattern occurs in a molecule."
+input = ["molecule", "query-feature"]
+code = ["Code/GraphMol/Substruct/SubstructMatch.cpp#SubstructMatch"]
+related_match = ["CHEMINF:000197"]
+
+[[concept]]
+id = "substructure-library"
+kind = "process"
+label = "Substructure library search"
+synonyms = ["search many molecules", "substructure library", "fast substructure screening", "search large library"]
+definition = "Searching a large in-memory set of molecules for a substructure, with fingerprint screening."
+broader = ["substructure-search"]
+requires = ["pattern-fingerprint"]
+code = ["Code/GraphMol/SubstructLibrary/SubstructLibrary.cpp"]
+
+[[concept]]
+id = "tautomer-search"
+kind = "process"
+label = "Tautomer-insensitive search"
+synonyms = ["tautomer query", "tautomer insensitive substructure", "ignore tautomers"]
+definition = "Substructure search that matches any tautomer of the query."
+broader = ["substructure-search"]
+requires = ["tautomer-enumeration"]
+code = ["Code/GraphMol/TautomerQuery/TautomerQuery.cpp"]
+
+[[concept]]
+id = "generalized-search"
+kind = "process"
+label = "Generalized substructure search"
+synonyms = ["extended query molecule", "markush search", "link node search"]
+definition = "Substructure search with queries that combine tautomers, variable positions and link nodes."
+broader = ["substructure-search"]
+requires = ["variation-enumeration", "tautomer-search"]
+code = ["Code/GraphMol/GeneralizedSubstruct/XQMol.cpp"]
+
+[[concept]]
+id = "query-adjustment"
+kind = "process"
+label = "Query adjustment"
+synonyms = ["adjust query", "make query more specific", "query properties", "substitution allowed at"]
+definition = "Making a query stricter or looser, for example by fixing atom degrees."
+output = ["query-feature"]
+code = ["Code/GraphMol/AdjustQuery.cpp#adjustQueryProperties"]
+
+[[concept]]
+id = "mcs"
+kind = "process"
+label = "Maximum common substructure"
+synonyms = ["mcs", "largest common substructure", "common core", "maximum common subgraph", "shared substructure"]
+definition = "Finding the largest substructure shared by a set of molecules."
+related = ["substructure-search"]
+code = ["Code/GraphMol/FMCS/FMCS.cpp#findMCS", "Code/GraphMol/FMCS/MaximumCommonSubgraph.cpp"]
+
+[[concept]]
+id = "mces"
+kind = "process"
+label = "Maximum common edge substructure"
+synonyms = ["mces", "rascal", "johnson similarity"]
+definition = "Finding the largest set of common bonds of two molecules with the RASCAL algorithm; it may be disconnected."
+broader = ["mcs"]
+code = ["Code/GraphMol/RascalMCES/RascalMCES.cpp"]
+
+[[concept]]
+id = "synthon-search"
+kind = "process"
+label = "Synthon space search"
+synonyms = ["search synthon space", "search enamine real", "search billions of molecules", "search unenumerated library"]
+definition = "Substructure or similarity search of a synthon space without enumerating its products."
+input = ["synthon-space"]
+code = ["Code/GraphMol/SynthonSpaceSearch/SynthonSpaceSearcher.cpp"]
+
+[[concept]]
+id = "structure-filtering"
+kind = "process"
+label = "Structural alert filtering"
+synonyms = ["filter compounds", "flag undesirable compounds", "filter catalog"]
+definition = "Checking molecules against catalogs of unwanted substructures."
+requires = ["structural-alerts", "substructure-search"]
+code = ["Code/GraphMol/FilterCatalog/FilterCatalog.cpp#FilterCatalog::getFirstMatch"]
+
+[[concept]]
+id = "shortest-path"
+kind = "process"
+label = "Shortest path between atoms"
+synonyms = ["shortest path", "bond path", "path between atoms"]
+definition = "Finding the shortest chain of bonds between two atoms."
+code = ["Code/GraphMol/Matrices.cpp#getShortestPath"]
+
+[[concept]]
+id = "subgraph-enumeration"
+kind = "process"
+label = "Subgraph and path enumeration"
+synonyms = ["enumerate paths", "atom environment", "subgraphs", "paths of length", "atoms within radius"]
+definition = "Listing the bond paths, subgraphs or circular environments of a molecule."
+code = ["Code/GraphMol/Subgraphs/Subgraphs.cpp", "Code/GraphMol/Subgraphs/SubgraphUtils.cpp"]
+
+[[concept]]
+id = "resonance-enumeration"
+kind = "process"
+label = "Resonance structure enumeration"
+synonyms = ["enumerate resonance structures", "resonance supplier"]
+definition = "Generating the resonance structures of a molecule."
+output = ["resonance-structure"]
+code = ["Code/GraphMol/Resonance.cpp"]
+
+# --- fragmentation, transformation, enumeration -----------------------------
+
+[[concept]]
+id = "fragmentation"
+kind = "process"
+label = "Molecule fragmentation"
+synonyms = ["cut bonds", "break bonds", "split molecule", "fragment molecule"]
+definition = "Cutting a molecule at chosen bonds."
+output = ["fragment"]
+code = ["Code/GraphMol/ChemTransforms/MolFragmenter.cpp#fragmentOnBonds"]
+
+[[concept]]
+id = "brics"
+kind = "process"
+label = "BRICS decomposition"
+synonyms = ["brics", "retrosynthetic fragmentation", "retrosynthetically interesting", "retrosynthetic bonds"]
+definition = "Breaking molecules at bonds that common reactions could form, and recombining the pieces."
+broader = ["fragmentation"]
+code = ["rdkit/Chem/BRICS.py#BRICSDecompose", "Code/GraphMol/ChemTransforms/MolFragmenter.cpp#fragmentOnBRICSBonds"]
+
+[[concept]]
+id = "recap"
+kind = "process"
+label = "RECAP decomposition"
+synonyms = ["recap", "retrosynthetic combinatorial analysis"]
+definition = "The older RECAP rules for retrosynthetic fragmentation, giving a hierarchy of fragments."
+broader = ["fragmentation"]
+code = ["rdkit/Chem/Recap.py#RecapDecompose"]
+
+[[concept]]
+id = "matched-pairs"
+kind = "process"
+label = "Matched molecular pair analysis"
+synonyms = ["matched molecular pairs", "mmpa", "mmp", "matched pair", "single point change"]
+definition = "Cutting molecules into a core and side chains to find pairs that differ at one place."
+broader = ["fragmentation"]
+code = ["Code/GraphMol/MMPA/MMPA.cpp#fragmentMol", "Contrib/mmpa/indexing.py"]
+
+[[concept]]
+id = "scaffold-extraction"
+kind = "process"
+label = "Scaffold extraction"
+synonyms = ["murcko decomposition", "get scaffold", "generic scaffold"]
+definition = "Removing side chains to leave the Bemis-Murcko scaffold."
+output = ["scaffold"]
+code = ["Code/GraphMol/ChemTransforms/ChemTransforms.cpp#MurckoDecompose", "rdkit/Chem/Scaffolds/MurckoScaffold.py#GetScaffoldForMol"]
+
+[[concept]]
+id = "scaffold-network"
+kind = "process"
+label = "Scaffold network"
+synonyms = ["scaffold tree", "scaffold hierarchy", "network of scaffolds"]
+definition = "Relating the scaffolds of a set of molecules by repeated fragmentation."
+requires = ["scaffold-extraction", "fragmentation"]
+code = ["Code/GraphMol/ScaffoldNetwork/ScaffoldNetwork.cpp"]
+
+[[concept]]
+id = "rgroup-decomposition"
+kind = "process"
+label = "R-group decomposition"
+synonyms = ["r group table", "rgroup decomposition", "sar table", "decompose series around core", "substituent table"]
+definition = "Splitting a series of molecules into a common core and its substituents."
+requires = ["substructure-search"]
+output = ["side-chain"]
+code = ["Code/GraphMol/RGroupDecomposition/RGroupDecomp.cpp"]
+
+[[concept]]
+id = "core-replacement"
+kind = "process"
+label = "Core and side chain replacement"
+synonyms = ["replace core", "remove core", "remove side chains", "replace sidechains"]
+definition = "Removing a core to leave the side chains, or removing the side chains to leave the core."
+code = ["Code/GraphMol/ChemTransforms/ChemTransforms.cpp#replaceCore", "Code/GraphMol/ChemTransforms/ChemTransforms.cpp#replaceSidechains"]
+
+[[concept]]
+id = "substructure-editing"
+kind = "process"
+label = "Substructure replacement and deletion"
+synonyms = ["replace substructure", "delete substructure", "remove matching atoms", "substitute group"]
+definition = "Replacing or deleting every match of a pattern in a molecule."
+broader = ["molecule-editing"]
+requires = ["substructure-search"]
+code = ["Code/GraphMol/ChemTransforms/ChemTransforms.cpp#deleteSubstructs", "Code/GraphMol/ChemTransforms/ChemTransforms.cpp#replaceSubstructs"]
+
+[[concept]]
+id = "molecule-joining"
+kind = "process"
+label = "Joining molecules"
+synonyms = ["molzip", "zip fragments", "combine molecules", "attach fragments", "join fragments"]
+definition = "Joining fragments at labelled attachment points, or putting two molecules in one object."
+broader = ["molecule-editing"]
+code = ["Code/GraphMol/ChemTransforms/MolZip.cpp#molzip", "Code/GraphMol/ChemTransforms/ChemTransforms.cpp#combineMols"]
+
+[[concept]]
+id = "molecule-subsetting"
+kind = "process"
+label = "Copying part of a molecule"
+synonyms = ["extract submolecule", "subset of atoms", "copy part of molecule"]
+definition = "Making a new molecule from selected atoms or bonds."
+code = ["Code/GraphMol/Subset.cpp"]
+
+[[concept]]
+id = "deprotection"
+kind = "process"
+label = "Removing protecting groups"
+synonyms = ["deprotection", "protecting groups", "protective group", "boc removal"]
+definition = "Removing common protecting groups with predefined reactions."
+requires = ["reaction-running"]
+code = ["Code/GraphMol/Deprotect/Deprotect.cpp"]
+
+[[concept]]
+id = "reaction-running"
+kind = "process"
+label = "Running reactions"
+synonyms = ["apply reaction", "run reaction", "generate products", "reaction products", "virtual synthesis"]
+definition = "Applying a reaction to reactants to get products."
+input = ["chemical-reaction", "molecule"]
+output = ["molecule"]
+requires = ["substructure-search"]
+code = ["Code/GraphMol/ChemReactions/ReactionRunner.cpp#run_Reactants"]
+
+[[concept]]
+id = "reaction-sanitization"
+kind = "process"
+label = "Reaction clean-up"
+synonyms = ["sanitize reaction", "fix reaction template", "validate reaction"]
+definition = "Fixing atom maps, R groups and aromaticity of a reaction template."
+input = ["chemical-reaction"]
+code = ["Code/GraphMol/ChemReactions/SanitizeRxn.cpp", "Code/GraphMol/ChemReactions/PreprocessRxn.cpp"]
+
+[[concept]]
+id = "reaction-role-assignment"
+kind = "process"
+label = "Reaction role assignment"
+synonyms = ["reactants and reagents", "reagents versus reactants", "identify reactants", "agents"]
+definition = "Deciding which molecules of a reaction are reactants and which are reagents."
+input = ["chemical-reaction"]
+code = ["Contrib/RxnRoleAssignment/identifyReactants.py"]
+
+[[concept]]
+id = "library-enumeration"
+kind = "process"
+label = "Library enumeration"
+synonyms = ["combinatorial library", "enumerate library", "building blocks", "virtual library"]
+definition = "Combining sets of building blocks through a reaction."
+requires = ["reaction-running"]
+code = ["Code/GraphMol/ChemReactions/Enumerate/Enumerate.cpp", "rdkit/Chem/AllChem.py#EnumerateLibraryFromReaction"]
+
+[[concept]]
+id = "variation-enumeration"
+kind = "process"
+label = "Enumerating variable structures"
+synonyms = ["position variation", "variable attachment point", "link node", "repeat unit enumeration", "markush enumeration"]
+definition = "Writing out the molecules described by variable attachment points, link nodes and repeat units."
+code = ["Code/GraphMol/MolEnumerator/MolEnumerator.cpp"]
+
+[[concept]]
+id = "heterocycle-enumeration"
+kind = "process"
+label = "Heterocycle enumeration"
+synonyms = ["heterocycle replacement", "nitrogen scan", "enumerate heterocycles", "aza analogs"]
+definition = "Generating analogs by exchanging the atoms of aromatic heterocycles."
+code = ["rdkit/Chem/EnumerateHeterocycles.py"]
+
+[[concept]]
+id = "attachment-points"
+kind = "process"
+label = "Attachment point handling"
+synonyms = ["attachment point", "expand attachment points", "dummy atoms"]
+definition = "Turning attachment-point labels into dummy atoms and back."
+code = ["Code/GraphMol/MolOps.cpp#expandAttachmentPoints", "Code/GraphMol/MolOps.cpp#collapseAttachmentPoints"]
+
+# --- 3D: conformers, force fields, alignment --------------------------------
+
+[[concept]]
+id = "conformer-generation"
+kind = "process"
+label = "Conformer generation"
+synonyms = ["generate conformers", "embed molecule", "3d coordinates", "3d embedding", "etkdg", "distance geometry", "3d structure generation"]
+definition = "Generating 3D coordinates with distance geometry and torsion preferences."
+output = ["conformer"]
+requires = ["torsion-preferences", "bounds-smoothing", "geometry-optimization"]
+code = ["Code/GraphMol/DistGeomHelpers/Embedder.cpp#EmbedMultipleConfs"]
+
+[[concept]]
+id = "bounds-smoothing"
+kind = "process"
+label = "Triangle bounds smoothing"
+synonyms = ["triangle inequality", "bounds smoothing", "triangle smoothing"]
+definition = "Tightening distance bounds with the triangle inequality."
+part_of = ["conformer-generation"]
+input = ["bounds-matrix"]
+output = ["bounds-matrix"]
+code = ["Code/DistGeom/TriangleSmooth.cpp#triangleSmoothBounds"]
+
+[[concept]]
+id = "constrained-embedding"
+kind = "process"
+label = "Constrained embedding"
+synonyms = ["constrained conformers", "keep core coordinates fixed", "core constrained", "coordinate map"]
+definition = "Generating conformers in which part of the molecule keeps given coordinates."
+broader = ["conformer-generation"]
+code = ["rdkit/Chem/AllChem.py#ConstrainedEmbed"]
+
+[[concept]]
+id = "force-field"
+kind = "process"
+label = "Force field calculation"
+synonyms = ["force field", "molecular mechanics", "conformer energy", "strain energy", "potential energy"]
+definition = "Computing the energy and gradient of a conformer from bonded and nonbonded terms."
+input = ["conformer"]
+code = ["Code/ForceField/ForceField.cpp"]
+
+[[concept]]
+id = "uff"
+kind = "process"
+label = "UFF"
+synonyms = ["universal force field"]
+definition = "The Universal Force Field, with parameters for the whole periodic table."
+broader = ["force-field"]
+code = ["Code/GraphMol/ForceFieldHelpers/UFF/Builder.cpp#constructForceField", "Code/GraphMol/ForceFieldHelpers/UFF/AtomTyper.cpp"]
+
+[[concept]]
+id = "mmff"
+kind = "process"
+label = "MMFF94"
+synonyms = ["mmff", "merck molecular force field", "mmff94s"]
+definition = "The Merck Molecular Force Field for organic and drug-like molecules."
+broader = ["force-field"]
+code = ["Code/GraphMol/ForceFieldHelpers/MMFF/Builder.cpp#constructForceField", "Code/GraphMol/ForceFieldHelpers/MMFF/AtomTyper.cpp"]
+
+[[concept]]
+id = "geometry-constraint"
+kind = "process"
+label = "Force field constraints"
+synonyms = ["distance constraint", "angle constraint", "torsion constraint", "position restraint", "freeze atoms", "restrain atoms"]
+definition = "Extra force field terms that hold distances, angles, torsions or positions."
+part_of = ["force-field"]
+code = ["Code/ForceField/DistanceConstraint.cpp", "Code/ForceField/AngleConstraint.cpp", "Code/ForceField/TorsionConstraint.cpp", "Code/ForceField/PositionConstraint.cpp"]
+
+[[concept]]
+id = "geometry-optimization"
+kind = "process"
+label = "Geometry optimization"
+synonyms = ["energy minimization", "minimize energy", "optimize geometry", "bfgs", "relax structure"]
+definition = "Moving atoms to a minimum of the force field energy."
+requires = ["force-field"]
+code = ["Code/ForceField/ForceField.cpp#ForceField::minimize", "Code/Numerics/Optimizer/BFGSOpt.h"]
+
+[[concept]]
+id = "alignment"
+kind = "process"
+label = "3D alignment"
+synonyms = ["align molecules", "superimpose", "superposition", "rmsd", "root mean square deviation", "overlay conformers"]
+definition = "Superimposing conformers and measuring the RMSD between them."
+input = ["conformer"]
+code = ["Code/GraphMol/MolAlign/AlignMolecules.cpp", "Code/Numerics/Alignment/AlignPoints.cpp"]
+
+[[concept]]
+id = "open3dalign"
+kind = "process"
+label = "Open3DAlign"
+synonyms = ["o3a", "open3dalign", "unsupervised alignment", "align different molecules"]
+definition = "Aligning different molecules by matching atoms on MMFF or Crippen properties."
+broader = ["alignment"]
+code = ["Code/GraphMol/MolAlign/O3AAlignMolecules.cpp"]
+
+[[concept]]
+id = "shape-alignment"
+kind = "process"
+label = "Shape alignment"
+synonyms = ["shape overlay", "gaussian shape", "shape similarity", "color score", "rocs"]
+definition = "Overlaying molecules to maximize the overlap of their Gaussian volumes and features."
+broader = ["alignment"]
+input = ["molecular-shape"]
+code = ["Code/GraphMol/GaussianShape/GaussianShape.cpp", "External/pubchem_shape/PubChemShape.cpp"]
+
+[[concept]]
+id = "subshape-alignment"
+kind = "process"
+label = "Subshape alignment"
+synonyms = ["subshape", "shape skeleton"]
+definition = "Aligning a molecule to part of a larger shape using skeleton points."
+broader = ["alignment"]
+code = ["rdkit/Chem/Subshape/SubshapeAligner.py", "rdkit/Chem/Subshape/SubshapeBuilder.py"]
+
+[[concept]]
+id = "geometry-measurement"
+kind = "process"
+label = "Measuring and setting geometry"
+synonyms = ["bond length", "bond angle", "dihedral angle", "torsion angle", "set dihedral", "rotate bond"]
+definition = "Reading or changing bond lengths, angles and dihedral angles of a conformer."
+input = ["conformer"]
+code = ["Code/GraphMol/MolTransforms/MolTransforms.cpp"]
+
+[[concept]]
+id = "canonical-orientation"
+kind = "process"
+label = "Canonical conformer orientation"
+synonyms = ["principal axes", "center of mass", "centroid", "align to axes", "canonicalize conformer"]
+definition = "Moving a conformer to its centroid and turning it onto its principal axes."
+input = ["conformer"]
+code = ["Code/GraphMol/MolTransforms/MolTransforms.cpp#canonicalizeConformer", "Code/GraphMol/MolTransforms/MolTransforms.cpp#computeCanonicalTransform"]
+
+[[concept]]
+id = "pharmacophore-embedding"
+kind = "process"
+label = "Pharmacophore embedding"
+synonyms = ["fit molecule to pharmacophore", "match pharmacophore", "pharmacophore search"]
+definition = "Generating conformers that satisfy a 3D pharmacophore."
+broader = ["conformer-generation"]
+input = ["pharmacophore"]
+code = ["rdkit/Chem/Pharm3D/EmbedLib.py"]
+
+[[concept]]
+id = "feature-maps"
+kind = "process"
+label = "Feature map scoring"
+synonyms = ["feature map", "score features against map", "featmap"]
+definition = "Scoring how well the features of a molecule match a set of weighted 3D points."
+input = ["pharmacophore-feature"]
+code = ["rdkit/Chem/FeatMaps/FeatMaps.py", "rdkit/Chem/FeatMaps/FeatMapUtils.py"]
+
+[[concept]]
+id = "interaction-fields"
+kind = "process"
+label = "Molecular interaction fields"
+synonyms = ["interaction energy grid", "probe interaction energy", "mif", "electrostatic field", "comfa"]
+definition = "Computing the interaction energy of a probe with a molecule on a grid."
+input = ["conformer"]
+output = ["grid"]
+code = ["Code/GraphMol/MolInteractionFields/MIFDescriptors.cpp"]
+
+[[concept]]
+id = "quantum-calculation"
+kind = "process"
+label = "Extended Hückel calculation"
+synonyms = ["extended huckel", "orbital energies", "homo lumo", "molecular orbitals", "semi empirical"]
+definition = "Computing orbitals, charges and overlap populations with extended Hückel theory (YAeHMOP)."
+input = ["conformer"]
+code = ["External/YAeHMOP/EHTTools.cpp"]
+
+# --- depiction --------------------------------------------------------------
+
+[[concept]]
+id = "coordinate-generation-2d"
+kind = "process"
+label = "2D coordinate generation"
+synonyms = ["2d coordinates", "2d layout", "depiction coordinates", "structure diagram layout"]
+definition = "Placing atoms in the plane for a clear structure diagram."
+code = ["Code/GraphMol/Depictor/RDDepictor.cpp#compute2DCoords", "Code/GraphMol/Depictor/EmbeddedFrag.cpp", "External/CoordGen/CoordGen.h"]
+
+[[concept]]
+id = "template-depiction"
+kind = "process"
+label = "Depiction matching a template"
+synonyms = ["align depiction", "same orientation drawing", "match 2d template", "consistent drawing orientation"]
+definition = "Generating 2D coordinates that match the layout of a reference structure."
+broader = ["coordinate-generation-2d"]
+code = ["Code/GraphMol/Depictor/RDDepictor.cpp#generateDepictionMatching2DStructure", "rdkit/Chem/TemplateAlign.py"]
+
+[[concept]]
+id = "depiction"
+kind = "process"
+label = "Molecule drawing"
+synonyms = ["draw molecule", "molecule image", "2d drawing", "picture of molecule", "render molecule", "svg", "depiction"]
+definition = "Drawing a molecule as SVG, PNG or on a canvas."
+requires = ["coordinate-generation-2d", "bond-wedging"]
+code = ["Code/GraphMol/MolDraw2D/MolDraw2D.cpp#MolDraw2D::drawMolecule", "Code/GraphMol/MolDraw2D/DrawMol.cpp", "Code/GraphMol/MolDraw2D/MolDraw2DUtils.cpp"]
+related_match = ["EDAM:data_1712"]
+
+[[concept]]
+id = "grid-depiction"
+kind = "process"
+label = "Grid image of molecules"
+synonyms = ["grid of molecules", "molecule grid image", "draw many molecules"]
+definition = "Drawing several molecules side by side in one image."
+broader = ["depiction"]
+code = ["rdkit/Chem/Draw/__init__.py#MolsToGridImage", "Code/GraphMol/MolDraw2D/MolDraw2D.cpp#MolDraw2D::drawMolecules"]
+
+[[concept]]
+id = "similarity-maps"
+kind = "process"
+label = "Similarity maps"
+synonyms = ["similarity map", "atom contribution map", "atomic weights heat map", "visualize atom contributions"]
+definition = "Coloring atoms by their contribution to a similarity or a model prediction."
+broader = ["depiction"]
+code = ["rdkit/Chem/Draw/SimilarityMaps.py"]
+
+[[concept]]
+id = "contour-drawing"
+kind = "process"
+label = "Contour drawing"
+synonyms = ["contour lines", "contour plot", "isolines"]
+definition = "Drawing contour lines of a grid or of Gaussians behind a molecule."
+broader = ["depiction"]
+input = ["grid"]
+code = ["Code/Numerics/Conrec.h", "Code/GraphMol/MolDraw2D/MolDraw2DUtils.cpp#contourAndDrawGrid"]
+
+[[concept]]
+id = "reaction-depiction"
+kind = "process"
+label = "Reaction drawing"
+synonyms = ["draw reaction", "reaction image", "reaction scheme"]
+definition = "Drawing a reaction with its reactants, agents and products."
+broader = ["depiction"]
+input = ["chemical-reaction"]
+code = ["Code/GraphMol/MolDraw2D/MolDraw2D.cpp#MolDraw2D::drawReaction", "Code/GraphMol/ChemReactions/ReactionDepict.cpp"]
+
+[[concept]]
+id = "notebook-rendering"
+kind = "process"
+label = "Molecules in notebooks"
+synonyms = ["jupyter notebook", "ipython", "interactive rendering", "notebook display"]
+definition = "Showing molecules in Jupyter notebooks."
+broader = ["depiction"]
+code = ["rdkit/Chem/Draw/IPythonConsole.py", "rdkit/Chem/Draw/InteractiveRenderer.py"]
+
+# --- fingerprints -----------------------------------------------------------
+
+[[concept]]
+id = "fingerprint"
+kind = "property"
+label = "Molecular fingerprint"
+synonyms = ["fingerprint", "structural fingerprint", "chemical fingerprint"]
+definition = "A vector of bits or counts that encodes the structural features of a molecule."
+code = ["Code/GraphMol/Fingerprints/FingerprintGenerator.cpp"]
+
+[[concept]]
+id = "morgan-fingerprint"
+kind = "property"
+label = "Morgan fingerprint"
+synonyms = ["circular fingerprint", "ecfp", "fcfp", "extended connectivity fingerprint", "ecfp4"]
+definition = "A fingerprint of the circular environments around each atom, equivalent to ECFP."
+broader = ["fingerprint"]
+code = ["Code/GraphMol/Fingerprints/MorganGenerator.cpp"]
+
+[[concept]]
+id = "rdkit-fingerprint"
+kind = "property"
+label = "RDKit topological fingerprint"
+synonyms = ["topological fingerprint", "daylight like fingerprint", "path based fingerprint", "hashed path fingerprint"]
+definition = "A fingerprint that hashes all bond paths or subgraphs up to a length."
+broader = ["fingerprint"]
+requires = ["subgraph-enumeration"]
+code = ["Code/GraphMol/Fingerprints/RDKitFPGenerator.cpp", "Code/GraphMol/Fingerprints/Fingerprints.cpp#RDKFingerprintMol"]
+
+[[concept]]
+id = "layered-fingerprint"
+kind = "property"
+label = "Layered fingerprint"
+definition = "A path fingerprint with separate layers for topology, bond order, atom type and rings."
+broader = ["fingerprint"]
+code = ["Code/GraphMol/Fingerprints/Fingerprints.cpp#LayeredFingerprintMol"]
+
+[[concept]]
+id = "pattern-fingerprint"
+kind = "property"
+label = "Pattern fingerprint"
+synonyms = ["substructure screening fingerprint", "substructure screen"]
+definition = "A fingerprint designed to rule out molecules before a substructure search."
+broader = ["fingerprint"]
+code = ["Code/GraphMol/Fingerprints/PatternFingerprints.cpp"]
+
+[[concept]]
+id = "maccs-keys"
+kind = "property"
+label = "MACCS keys"
+synonyms = ["maccs", "166 keys", "structural keys", "mdl keys"]
+definition = "The 166 public MDL structural keys."
+broader = ["fingerprint"]
+code = ["Code/GraphMol/Fingerprints/MACCS.cpp"]
+
+[[concept]]
+id = "atom-pair-fingerprint"
+kind = "property"
+label = "Atom pair fingerprint"
+synonyms = ["atom pairs", "atom pair descriptor"]
+definition = "A fingerprint of pairs of typed atoms and the distance between them."
+broader = ["fingerprint"]
+requires = ["shortest-path"]
+code = ["Code/GraphMol/Fingerprints/AtomPairGenerator.cpp", "Code/GraphMol/Fingerprints/AtomPairs.cpp#getAtomPairFingerprint"]
+
+[[concept]]
+id = "torsion-fingerprint"
+kind = "property"
+label = "Topological torsion fingerprint"
+synonyms = ["topological torsion", "topological torsions"]
+definition = "A fingerprint of chains of four bonded, typed atoms."
+broader = ["fingerprint"]
+code = ["Code/GraphMol/Fingerprints/TopologicalTorsionGenerator.cpp"]
+
+[[concept]]
+id = "mhfp"
+kind = "property"
+label = "MinHash fingerprint"
+synonyms = ["mhfp", "minhash", "secfp", "locality sensitive hashing"]
+definition = "A MinHash fingerprint of circular substructures, for searches in very large sets."
+broader = ["fingerprint"]
+code = ["Code/GraphMol/Fingerprints/MHFP.cpp"]
+
+[[concept]]
+id = "avalon-fingerprint"
+kind = "property"
+label = "Avalon fingerprint"
+synonyms = ["avalon"]
+definition = "The fingerprint of the Avalon cheminformatics toolkit."
+broader = ["fingerprint"]
+code = ["External/AvalonTools/AvalonTools.cpp"]
+
+[[concept]]
+id = "pharmacophore-fingerprint"
+kind = "property"
+label = "2D pharmacophore fingerprint"
+synonyms = ["pharmacophore fingerprint", "2d pharmacophore", "gobbi pharmacophore"]
+definition = "A fingerprint of pairs and triplets of pharmacophore features with their topological distances."
+broader = ["fingerprint"]
+code = ["rdkit/Chem/Pharm2D/Generate.py#Gen2DFingerprint", "rdkit/Chem/Pharm2D/SigFactory.py"]
+
+[[concept]]
+id = "erg-fingerprint"
+kind = "property"
+label = "ErG fingerprint"
+synonyms = ["extended reduced graph fingerprint", "scaffold hopping fingerprint"]
+definition = "A fingerprint of the extended reduced graph, suited to scaffold hopping."
+broader = ["fingerprint"]
+code = ["Code/GraphMol/ReducedGraphs/ReducedGraphs.cpp#getErGFingerprint"]
+
+[[concept]]
+id = "reaction-fingerprint"
+kind = "property"
+label = "Reaction fingerprint"
+synonyms = ["difference fingerprint", "reaction similarity"]
+definition = "A fingerprint of a reaction, built from its reactants and products."
+broader = ["fingerprint"]
+code = ["Code/GraphMol/ChemReactions/ReactionFingerprints.cpp"]
+
+[[concept]]
+id = "torsion-fingerprint-deviation"
+kind = "property"
+label = "Torsion fingerprint deviation"
+synonyms = ["tfd", "compare conformers by torsion"]
+definition = "A measure of how different two conformers are, based on their torsion angles."
+code = ["rdkit/Chem/TorsionFingerprints.py"]
+
+# --- similarity, clustering, selection, statistics --------------------------
+
+[[concept]]
+id = "fingerprint-similarity"
+kind = "property"
+label = "Fingerprint similarity"
+synonyms = ["tanimoto", "dice similarity", "tversky", "similarity coefficient", "similar molecules", "jaccard", "molecular similarity"]
+definition = "A number for how alike two fingerprints are, such as the Tanimoto or Dice coefficient."
+requires = ["fingerprint"]
+code = ["Code/DataStructs/BitOps.cpp#TanimotoSimilarity", "Code/DataStructs/BitOps.cpp"]
+close_match = ["EDAM:data_1498"]
+
+[[concept]]
+id = "fraggle-similarity"
+kind = "property"
+label = "Fraggle similarity"
+synonyms = ["fraggle", "fragment based similarity"]
+definition = "A similarity based on the overlap of large fragments of two molecules."
+code = ["rdkit/Chem/Fraggle/FraggleSim.py#GetFraggleSimilarity"]
+
+[[concept]]
+id = "atom-atom-path-similarity"
+kind = "property"
+label = "Atom-atom-path similarity"
+synonyms = ["aap similarity", "atom atom path"]
+definition = "A similarity that matches atoms by the paths leaving them."
+code = ["Contrib/AtomAtomSimilarity/AtomAtomPathSimilarity.py#AtomAtomPathSimilarity"]
+
+[[concept]]
+id = "clustering"
+kind = "process"
+label = "Clustering"
+synonyms = ["cluster molecules", "butina", "hierarchical clustering", "ward clustering", "taylor butina", "group similar compounds"]
+definition = "Grouping molecules by similarity, by Butina's method or hierarchically."
+requires = ["fingerprint-similarity"]
+code = ["rdkit/ML/Cluster/Butina.py#ClusterData", "rdkit/ML/Cluster/Murtagh.py", "Code/ML/Cluster/Murtagh/Clustering.cpp"]
+close_match = ["EDAM:operation_3432"]
+
+[[concept]]
+id = "rascal-clustering"
+kind = "process"
+label = "MCES-based clustering"
+synonyms = ["rascal cluster", "cluster by common substructure"]
+definition = "Clustering molecules by their maximum common edge substructure."
+broader = ["clustering"]
+requires = ["mces"]
+code = ["Code/GraphMol/RascalMCES/RascalCluster.cpp", "Code/GraphMol/RascalMCES/RascalButinaCluster.cpp"]
+
+[[concept]]
+id = "diversity-picking"
+kind = "process"
+label = "Diversity picking"
+synonyms = ["diverse subset", "maxmin", "pick diverse compounds", "select diverse molecules", "sphere exclusion", "leader algorithm", "diversity selection"]
+definition = "Choosing a subset of molecules that are as different from each other as possible."
+requires = ["fingerprint-similarity"]
+code = ["Code/SimDivPickers/MaxMinPicker.h#MaxMinPicker::lazyPick", "Code/SimDivPickers/LeaderPicker.h#LeaderPicker::lazyPick", "Code/SimDivPickers/HierarchicalClusterPicker.cpp"]
+
+[[concept]]
+id = "enrichment-metrics"
+kind = "property"
+label = "Virtual screening metrics"
+synonyms = ["enrichment factor", "roc curve", "area under the curve", "auc", "bedroc", "virtual screening performance", "early recognition"]
+definition = "Measures of how well a ranking finds actives: ROC, AUC, BEDROC, RIE and enrichment factors."
+code = ["rdkit/ML/Scoring/Scoring.py"]
+
+[[concept]]
+id = "information-gain"
+kind = "property"
+label = "Information gain"
+synonyms = ["entropy", "informative bits", "rank bits", "chi square", "bit ranking"]
+definition = "How much a fingerprint bit tells about activity; used to rank bits."
+code = ["Code/ML/InfoTheory/InfoBitRanker.cpp", "Code/ML/InfoTheory/InfoGainFuncs.h", "rdkit/ML/InfoTheory/BitRank.py"]
+
+[[concept]]
+id = "free-wilson"
+kind = "process"
+label = "Free-Wilson analysis"
+synonyms = ["free wilson", "additive substituent contributions", "r group qsar"]
+definition = "Modelling activity as a sum of contributions of the substituents."
+requires = ["rgroup-decomposition"]
+code = ["Contrib/FreeWilson/freewilson.py"]
+
+[[concept]]
+id = "fragment-catalog"
+kind = "process"
+label = "Fragment catalog"
+synonyms = ["fragment catalogue", "catalog of fragments"]
+definition = "Building a hierarchy of the fragments found in a set of molecules."
+code = ["Code/GraphMol/FragCatalog/FragCatGenerator.cpp", "rdkit/Chem/BuildFragmentCatalog.py"]
+
+[[concept]]
+id = "data-splitting"
+kind = "process"
+label = "Splitting data sets"
+synonyms = ["training and test set", "split data set", "train test split"]
+definition = "Dividing data into training and test sets."
+code = ["rdkit/ML/Data/SplitData.py"]
+
+[[concept]]
+id = "quantization"
+kind = "process"
+label = "Quantization of continuous variables"
+synonyms = ["quantization bounds", "binning", "discretize variable"]
+definition = "Choosing cut points that split a continuous variable with the most information gain."
+requires = ["information-gain"]
+code = ["rdkit/ML/Data/Quantize.py", "Code/ML/Data/cQuantize.cpp"]
+
+# --- descriptors ------------------------------------------------------------
+
+[[concept]]
+id = "descriptor"
+kind = "property"
+label = "Molecular descriptor"
+synonyms = ["descriptor", "molecular property", "qsar descriptor", "calculate all descriptors"]
+definition = "A number computed from a structure, used to compare molecules or build models."
+code = ["rdkit/Chem/Descriptors.py", "Code/GraphMol/Descriptors/Property.cpp"]
+close_match = ["CHEMINF:000123", "EDAM:data_0847"]
+
+[[concept]]
+id = "molecular-weight"
+kind = "property"
+label = "Molecular weight"
+synonyms = ["molecular mass", "average molecular weight", "exact mass", "monoisotopic mass"]
+definition = "The sum of the atomic weights, or the exact mass of the chosen isotopes."
+broader = ["descriptor"]
+requires = ["periodic-table"]
+code = ["Code/GraphMol/Descriptors/MolDescriptors.cpp#calcAMW", "Code/GraphMol/Descriptors/MolDescriptors.cpp#calcExactMW"]
+close_match = ["CHEMINF:000216", "EDAM:data_0844"]
+
+[[concept]]
+id = "molecular-formula"
+kind = "property"
+label = "Molecular formula"
+synonyms = ["chemical formula", "elemental composition", "sum formula"]
+definition = "The number of atoms of each element, in Hill order."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/MolDescriptors.cpp#calcMolFormula"]
+close_match = ["CHEMINF:000042", "EDAM:data_0846"]
+
+[[concept]]
+id = "logp"
+kind = "property"
+label = "LogP"
+synonyms = ["octanol water partition coefficient", "partition coefficient", "lipophilicity", "crippen", "wildman crippen", "hydrophobicity", "molar refractivity", "clogp"]
+definition = "The octanol-water partition coefficient and molar refractivity, estimated from Wildman-Crippen atom contributions."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/Crippen.cpp#calcCrippenDescriptors", "Code/GraphMol/Descriptors/Crippen.cpp"]
+close_match = ["CHEMINF:000251"]
+
+[[concept]]
+id = "tpsa"
+kind = "property"
+label = "Topological polar surface area"
+synonyms = ["tpsa", "polar surface area", "psa"]
+definition = "The surface area of polar atoms, estimated from fragment contributions."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/MolSurf.cpp#calcTPSA"]
+close_match = ["CHEMINF:000152"]
+
+[[concept]]
+id = "surface-area"
+kind = "property"
+label = "Approximate surface area"
+synonyms = ["labute asa", "accessible surface area", "molecular surface area"]
+definition = "Labute's approximate surface area, computed from bonds and radii without 3D coordinates."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/MolSurf.cpp#calcLabuteASA"]
+close_match = ["CHEMINF:000247"]
+
+[[concept]]
+id = "vsa-descriptors"
+kind = "property"
+label = "VSA descriptors"
+synonyms = ["vsa", "moe type descriptors", "surface area by property bins"]
+definition = "Surface area divided over bins of logP, refractivity, charge or E-state."
+broader = ["descriptor"]
+requires = ["surface-area"]
+code = ["Code/GraphMol/Descriptors/MolSurf.cpp#calcSlogP_VSA", "Code/GraphMol/Descriptors/MolSurf.cpp#calcPEOE_VSA", "rdkit/Chem/EState/EState_VSA.py"]
+
+[[concept]]
+id = "sasa"
+kind = "property"
+label = "Solvent accessible surface area"
+synonyms = ["sasa", "freesasa", "solvent accessible", "double cubic lattice"]
+definition = "The surface a solvent probe can reach, computed from 3D coordinates."
+broader = ["descriptor"]
+code = ["External/FreeSASA/RDFreeSASA.cpp", "Code/GraphMol/Descriptors/DCLV.cpp"]
+
+[[concept]]
+id = "lipinski"
+kind = "property"
+label = "Lipinski descriptors"
+synonyms = ["rule of five", "hydrogen bond donors", "hydrogen bond acceptors", "count hydrogen bond donors"]
+definition = "Counts of hydrogen-bond donors and acceptors used in the rule of five."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/Lipinski.cpp"]
+related_match = ["CHEMINF:000312"]
+
+[[concept]]
+id = "rotatable-bonds"
+kind = "property"
+label = "Rotatable bond count"
+synonyms = ["rotatable bonds", "number of rotatable bonds", "molecular flexibility"]
+definition = "The number of single bonds that can rotate freely."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/Lipinski.cpp#calcNumRotatableBonds"]
+close_match = ["CHEMINF:000254"]
+
+[[concept]]
+id = "fraction-csp3"
+kind = "property"
+label = "Fraction of sp3 carbons"
+synonyms = ["fsp3", "fraction csp3", "sp3 carbons", "saturation"]
+definition = "The share of carbon atoms that are sp3-hybridized."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/Lipinski.cpp#calcFractionCSP3"]
+
+[[concept]]
+id = "ring-counts"
+kind = "property"
+label = "Ring counts"
+synonyms = ["number of rings", "count aromatic rings", "spiro atoms", "bridgehead atoms", "number of heterocycles"]
+definition = "Counts of rings of each type, and of spiro and bridgehead atoms."
+broader = ["descriptor"]
+requires = ["ring-perception"]
+code = ["Code/GraphMol/Descriptors/Lipinski.cpp#calcNumRings", "Code/GraphMol/Descriptors/Lipinski.cpp#calcNumAromaticRings", "Code/GraphMol/Descriptors/Lipinski.cpp#calcNumSpiroAtoms", "Code/GraphMol/Descriptors/Lipinski.cpp#calcNumBridgeheadAtoms"]
+close_match = ["CHEMINF:000380"]
+
+[[concept]]
+id = "qed"
+kind = "property"
+label = "Quantitative estimate of drug-likeness"
+synonyms = ["qed", "drug likeness", "druglikeness", "drug like"]
+definition = "A score from 0 to 1 that combines eight properties into one measure of drug-likeness."
+broader = ["descriptor"]
+requires = ["molecular-weight", "logp", "tpsa", "rotatable-bonds", "structural-alerts"]
+code = ["rdkit/Chem/QED.py#qed"]
+close_match = ["CHEMINF:000431"]
+
+[[concept]]
+id = "synthetic-accessibility"
+kind = "property"
+label = "Synthetic accessibility score"
+synonyms = ["synthetic accessibility", "sa score", "ease of synthesis", "easy to synthesize", "hard to make"]
+definition = "An estimate of how hard a molecule is to make, from common fragments and complexity."
+broader = ["descriptor"]
+requires = ["morgan-fingerprint"]
+code = ["Contrib/SA_Score/sascorer.py#calculateScore"]
+
+[[concept]]
+id = "natural-product-likeness"
+kind = "property"
+label = "Natural product likeness"
+synonyms = ["np score", "natural product", "natural product like"]
+definition = "How much a molecule resembles known natural products."
+broader = ["descriptor"]
+requires = ["morgan-fingerprint"]
+code = ["Contrib/NP_Score/npscorer.py"]
+
+[[concept]]
+id = "molecular-complexity"
+kind = "property"
+label = "Molecular complexity"
+synonyms = ["complexity index", "bertz", "structural complexity", "spacial score"]
+definition = "Measures of how complicated a structure is, such as the Bertz index and the spacial score."
+broader = ["descriptor"]
+code = ["rdkit/Chem/GraphDescriptors.py#BertzCT", "rdkit/Chem/SpacialScore.py"]
+close_match = ["CHEMINF:000219"]
+
+[[concept]]
+id = "topological-indices"
+kind = "property"
+label = "Topological indices"
+synonyms = ["topological index", "balaban j", "information content index", "graph descriptors", "wiener index"]
+definition = "Numbers derived from the molecular graph, such as Balaban's J and the information content."
+broader = ["descriptor"]
+requires = ["shortest-path"]
+code = ["rdkit/Chem/GraphDescriptors.py"]
+close_match = ["CHEMINF:000092"]
+
+[[concept]]
+id = "connectivity-indices"
+kind = "property"
+label = "Connectivity and shape indices"
+synonyms = ["chi index", "kier hall", "molecular connectivity", "kappa shape index", "kappa indices"]
+definition = "The Kier-Hall chi connectivity indices and kappa shape indices."
+broader = ["topological-indices"]
+code = ["Code/GraphMol/Descriptors/ConnectivityDescriptors.cpp"]
+close_match = ["CHEMINF:000116", "CHEMINF:001543"]
+
+[[concept]]
+id = "estate"
+kind = "property"
+label = "E-state indices"
+synonyms = ["electrotopological state", "e state", "estate"]
+definition = "Electrotopological state values of atoms: their electronic state as changed by the rest of the molecule."
+broader = ["descriptor"]
+code = ["rdkit/Chem/EState/EState.py#EStateIndices", "rdkit/Chem/EState/Fingerprinter.py"]
+
+[[concept]]
+id = "bcut"
+kind = "property"
+label = "BCUT descriptors"
+synonyms = ["bcut", "burden matrix", "eigenvalue descriptors"]
+definition = "Extreme eigenvalues of connectivity matrices weighted by atomic properties."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/BCUT.cpp"]
+close_match = ["CHEMINF:001500"]
+
+[[concept]]
+id = "autocorrelation"
+kind = "property"
+label = "Autocorrelation descriptors"
+synonyms = ["autocorrelation", "moreau broto", "moran", "geary"]
+definition = "How atomic properties correlate over topological or 3D distance."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/AUTOCORR2D.cpp", "Code/GraphMol/Descriptors/AUTOCORR3D.cpp"]
+
+[[concept]]
+id = "mqn"
+kind = "property"
+label = "Molecular quantum numbers"
+synonyms = ["mqn", "molecular quantum number"]
+definition = "42 simple counts of atoms, bonds, polar groups and topology."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/MQN.cpp"]
+
+[[concept]]
+id = "coulomb-matrix"
+kind = "property"
+label = "Coulomb matrix"
+synonyms = ["coulomb mat"]
+definition = "A matrix of nuclear repulsions between atoms, used in machine learning."
+broader = ["descriptor-3d"]
+code = ["Code/GraphMol/Descriptors/CoulombMat.cpp"]
+
+[[concept]]
+id = "atom-features"
+kind = "property"
+label = "Atom feature vector"
+synonyms = ["atom features", "atom featurization", "machine learning features"]
+definition = "A numeric vector that describes one atom, for machine learning."
+code = ["Code/GraphMol/Descriptors/AtomFeat.cpp"]
+
+[[concept]]
+id = "descriptor-3d"
+kind = "property"
+label = "3D descriptors"
+synonyms = ["3d descriptor", "conformer descriptor", "geometric descriptor"]
+definition = "Descriptors computed from the coordinates of a conformer, such as WHIM, GETAWAY, RDF and MORSE."
+broader = ["descriptor"]
+code = ["Code/GraphMol/Descriptors/WHIM.cpp", "Code/GraphMol/Descriptors/GETAWAY.cpp", "Code/GraphMol/Descriptors/RDF.cpp", "Code/GraphMol/Descriptors/MORSE.cpp", "rdkit/Chem/Descriptors3D.py"]
+close_match = ["CHEMINF:000093"]
+
+[[concept]]
+id = "moments-of-inertia"
+kind = "property"
+label = "Principal moments of inertia"
+synonyms = ["moment of inertia", "pmi", "normalized principal moments ratio", "radius of gyration", "asphericity", "rod disc sphere"]
+definition = "The moments of inertia of a conformer and the shape measures based on them."
+broader = ["descriptor-3d"]
+code = ["Code/GraphMol/Descriptors/PMI.cpp"]
+close_match = ["CHEMINF:001521"]
+
+[[concept]]
+id = "plane-of-best-fit"
+kind = "property"
+label = "Plane of best fit"
+synonyms = ["pbf", "flatness of molecule", "planarity"]
+definition = "The mean distance of the atoms from the plane that fits them best."
+broader = ["descriptor-3d"]
+code = ["Code/GraphMol/Descriptors/PBF.cpp"]
+
+[[concept]]
+id = "usr"
+kind = "property"
+label = "Ultrafast shape recognition"
+synonyms = ["usr", "usrcat", "shape recognition"]
+definition = "A short vector of atom distance statistics that describes the shape of a conformer."
+broader = ["descriptor-3d"]
+code = ["Code/GraphMol/Descriptors/USRDescriptor.cpp"]
+
+[[concept]]
+id = "partial-charge"
+kind = "property"
+label = "Partial charge"
+synonyms = ["partial atomic charge", "atomic charge", "gasteiger", "gasteiger marsili", "charge equalization"]
+definition = "The charge on each atom, estimated by Gasteiger-Marsili equalization of electronegativity."
+code = ["Code/GraphMol/PartialCharges/GasteigerCharges.cpp#computeGasteigerCharges"]
+close_match = ["CHEMINF:000119"]
+
+[[concept]]
+id = "mmff-charges"
+kind = "property"
+label = "MMFF94 partial charges"
+synonyms = ["mmff charges"]
+definition = "The bond-charge-increment charges of the MMFF94 force field."
+broader = ["partial-charge"]
+requires = ["mmff"]
+code = ["Code/GraphMol/ForceFieldHelpers/MMFF/AtomTyper.cpp#computeMMFFCharges"]
+
+[[concept]]
+id = "eem-charges"
+kind = "property"
+label = "EEM partial charges"
+synonyms = ["eem", "electronegativity equalization method"]
+definition = "Conformation-dependent charges from the electronegativity equalization method."
+broader = ["partial-charge"]
+code = ["Code/GraphMol/Descriptors/EEM.cpp"]
+
+[[concept]]
+id = "oxidation-number"
+kind = "property"
+label = "Oxidation number"
+synonyms = ["oxidation state", "oxidation numbers"]
+definition = "The charge an atom would have if its bonds were ionic."
+code = ["Code/GraphMol/Descriptors/OxidationNumbers.cpp"]
+close_match = ["CHEMINF:001101"]
+
+[[concept]]
+id = "ligand-rmsd"
+kind = "property"
+label = "Ligand RMSD"
+synonyms = ["docking pose rmsd", "ligand rmsd", "compare docked pose"]
+definition = "The RMSD between two poses of a ligand, without moving them."
+code = ["Contrib/CalcLigRMSD/CalcLigRMSD.py", "Code/GraphMol/MolAlign/AlignMolecules.cpp#CalcRMS"]
+related = ["torsion-fingerprint-deviation"]
+
+[[concept]]
+id = "installation"
+kind = "process"
+label = "Installing RDKit"
+synonyms = ["install", "installation", "build from source", "conda", "compile"]
+definition = "Installing a binary package of RDKit or building it from source."
+code = ["Docs/Book/Install.md"]
