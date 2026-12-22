@@ -1,0 +1,334 @@
+# Blind concept questions. Labels come from reading the RDKit source at the
+# commit below, not from search results.
+rdkit_commit = "ce08c344e86dbb07c86526cca2517436b1e41b02"
+
+[[question]]
+id = "resonance-forms"
+category = "concept"
+query = "Can I list all the resonance forms of a conjugated ion, and where is that worked out?"
+relevant = [
+  { file = "Code/GraphMol/Resonance.cpp" },
+]
+
+[[question]]
+id = "wedge-choice"
+category = "concept"
+query = "When a stereocentre is depicted, what decides which of its bonds gets the solid or hashed wedge?"
+relevant = [
+  { file = "Code/GraphMol/WedgeBonds.cpp" },
+]
+
+[[question]]
+id = "axial-chirality"
+category = "concept"
+query = "How are hindered biaryls with a stereogenic axis recognised from their coordinates?"
+relevant = [
+  { file = "Code/GraphMol/Atropisomers.cpp", symbol = "detectAtropisomerChirality" },
+  { file = "Code/GraphMol/Atropisomers.cpp", symbol = "DetectAtropisomerChiralityOneBond" },
+]
+
+[[question]]
+id = "proximity-bonds"
+category = "concept"
+query = "My protein file only lists atom positions. How does the toolkit work out which atoms are bonded from how close they are?"
+relevant = [
+  { file = "Code/GraphMol/FileParsers/ProximityBonds.cpp" },
+]
+
+[[question]]
+id = "helm"
+category = "concept"
+query = "Can I build a structure for a peptide or oligonucleotide written in HELM notation?"
+relevant = [
+  { file = "Code/GraphMol/FileParsers/SequenceParsers.cpp", symbol = "HELMToMol" },
+  { file = "Code/GraphMol/FileParsers/SequenceParsers.cpp", symbol = "ParseHELM" },
+]
+
+[[question]]
+id = "xyz-bond-orders"
+category = "concept"
+query = "I have an XYZ geometry from a quantum chemistry run and know the total charge. How do I recover double bonds and formal charges?"
+relevant = [
+  { file = "Code/GraphMol/DetermineBonds/DetermineBonds.cpp", symbol = "determineBondOrders" },
+  { file = "Code/GraphMol/DetermineBonds/DetermineBonds.cpp", symbol = "determineBonds" },
+]
+
+[[question]]
+id = "png-structure"
+category = "concept"
+query = "How can I get a structure back out of a PNG picture that was saved with the chemistry embedded in it?"
+relevant = [
+  { file = "Code/GraphMol/FileParsers/PNGParser.cpp" },
+]
+
+[[question]]
+id = "radius-gyration"
+category = "concept"
+query = "What is used to measure how compact a 3D conformer is, as in its radius of gyration?"
+relevant = [
+  { file = "Code/GraphMol/Descriptors/PMI.cpp", symbol = "radiusOfGyration" },
+  { file = "Code/GraphMol/Descriptors/PMI.cpp", symbol = "getMomentsFromGyration" },
+]
+
+[[question]]
+id = "oxidation-state"
+category = "concept"
+query = "Where are formal oxidation states worked out for each atom, for example the metal in a complex?"
+relevant = [
+  { file = "Code/GraphMol/Descriptors/OxidationNumbers.cpp" },
+]
+
+[[question]]
+id = "scaffold-hierarchy"
+category = "concept"
+query = "How can I organise a compound collection into a graph of parent and child ring systems?"
+relevant = [
+  { file = "Code/GraphMol/ScaffoldNetwork/ScaffoldNetwork.cpp" },
+]
+
+[[question]]
+id = "matched-pairs"
+category = "concept"
+query = "For a matched molecular pair analysis, where are compounds split into a constant part and a variable part?"
+relevant = [
+  { file = "Code/GraphMol/MMPA/MMPA.cpp", symbol = "fragmentMol" },
+  { file = "Contrib/mmpa/rfrag.py" },
+]
+
+[[question]]
+id = "bulk-substructure"
+category = "concept"
+query = "What is the fast way to run a substructure query over millions of in-memory compounds using several threads?"
+relevant = [
+  { file = "Code/GraphMol/SubstructLibrary/SubstructLibrary.cpp" },
+]
+
+[[question]]
+id = "tautomer-insensitive-search"
+category = "concept"
+query = "I want a substructure query to hit a target even when the two are drawn as different tautomers. Where is this handled?"
+relevant = [
+  { file = "Code/GraphMol/TautomerQuery/TautomerQuery.cpp" },
+]
+
+[[question]]
+id = "nuisance-alerts"
+category = "concept"
+query = "How do I flag screening hits that contain PAINS or other undesirable groups?"
+relevant = [
+  { file = "Code/GraphMol/FilterCatalog/FilterCatalog.cpp" },
+  { file = "Code/GraphMol/FilterCatalog/Filters.cpp" },
+]
+
+[[question]]
+id = "protecting-groups"
+category = "concept"
+query = "Is there something that strips Boc, benzyl and similar protecting groups off a compound?"
+relevant = [
+  { file = "Code/GraphMol/Deprotect/Deprotect.cpp" },
+]
+
+[[question]]
+id = "abbreviate-groups"
+category = "concept"
+query = "How can a depiction show CF3 or CO2Et as a short text label instead of drawing out all the atoms?"
+relevant = [
+  { file = "Code/GraphMol/Abbreviations/Abbreviations.cpp" },
+]
+
+[[question]]
+id = "synthon-search"
+category = "concept"
+query = "How can I look for a substructure in a make-on-demand space of billions of products without enumerating them all?"
+relevant = [
+  { file = "Code/GraphMol/SynthonSpaceSearch/SynthonSpaceSubstructureSearcher.cpp" },
+  { file = "Code/GraphMol/SynthonSpaceSearch/SynthonSpaceSearcher.cpp" },
+]
+
+[[question]]
+id = "polymer-repeats"
+category = "concept"
+query = "How is a bracketed repeating monomer with a range of n expanded into the individual oligomers?"
+relevant = [
+  { file = "Code/GraphMol/MolEnumerator/RepeatUnit.cpp" },
+]
+
+[[question]]
+id = "journal-style"
+category = "concept"
+query = "Where are the line widths, font sizes and bond lengths for ACS journal style figures defined?"
+relevant = [
+  { file = "Code/GraphMol/MolDraw2D/MolDraw2DUtils.cpp", symbol = "setACS1996Options" },
+]
+
+[[question]]
+id = "set-torsion"
+category = "concept"
+query = "How do I twist one part of a conformer so that a chosen dihedral has a given value?"
+relevant = [
+  { file = "Code/GraphMol/MolTransforms/MolTransforms.cpp", symbol = "setDihedralRad" },
+]
+
+[[question]]
+id = "bounds-consistency"
+category = "concept"
+query = "Before atoms are embedded in 3D, how are the minimum and maximum interatomic distances made consistent with the triangle inequality?"
+relevant = [
+  { file = "Code/DistGeom/TriangleSmooth.cpp" },
+]
+
+[[question]]
+id = "csd-torsions"
+category = "concept"
+query = "Where are the torsion angle preferences seen in crystal structures matched to the rotatable bonds of a molecule?"
+relevant = [
+  { file = "Code/GraphMol/ForceFieldHelpers/CrystalFF/TorsionPreferences.cpp", symbol = "getExperimentalTorsions" },
+]
+
+[[question]]
+id = "energy-minimiser"
+category = "concept"
+query = "What numerical optimisation algorithm relaxes a geometry in a force field, and where is its main loop?"
+relevant = [
+  { file = "Code/Numerics/Optimizer/BFGSOpt.h", symbol = "minimize" },
+]
+
+[[question]]
+id = "sphere-exclusion"
+category = "concept"
+query = "How can I select a subset of compounds so that no two are closer than a distance cutoff, by sphere exclusion?"
+relevant = [
+  { file = "Code/SimDivPickers/LeaderPicker.h" },
+]
+
+[[question]]
+id = "discriminating-bits"
+category = "concept"
+query = "Which fingerprint bits best separate actives from inactives, and how are they ranked?"
+relevant = [
+  { file = "Code/ML/InfoTheory/InfoBitRanker.cpp" },
+  { file = "rdkit/ML/InfoTheory/BitRank.py" },
+]
+
+[[question]]
+id = "unrelated-overlay"
+category = "concept"
+query = "How can two ligands that share no common scaffold be superimposed in 3D automatically?"
+relevant = [
+  { file = "Code/GraphMol/MolAlign/O3AAlignMolecules.cpp" },
+  { file = "Code/GraphMol/GaussianShape/GaussianShape.cpp" },
+  { file = "External/pubchem_shape/PubChemShape.cpp" },
+]
+
+[[question]]
+id = "chemfp-files"
+category = "concept"
+query = "Can I search a chemfp FPB fingerprint file directly for the nearest neighbours of a query?"
+relevant = [
+  { file = "Code/DataStructs/FPBReader.cpp" },
+]
+
+[[question]]
+id = "organometallic-split"
+category = "concept"
+query = "During standardisation, how are covalent bonds between a metal and O or N turned into separate ions?"
+relevant = [
+  { file = "Code/GraphMol/MolStandardize/Metal.cpp" },
+]
+
+[[question]]
+id = "torsion-deviation"
+category = "concept"
+query = "How do I compare two conformers by their torsion angles rather than by atom positions?"
+relevant = [
+  { file = "rdkit/Chem/TorsionFingerprints.py" },
+]
+
+[[question]]
+id = "atom-contribution-map"
+category = "concept"
+query = "How can I colour the atoms of a compound by how much each one contributes to a similarity score or a model prediction?"
+relevant = [
+  { file = "rdkit/Chem/Draw/SimilarityMaps.py" },
+]
+
+[[question]]
+id = "early-enrichment"
+category = "concept"
+query = "What can I use to judge early recognition in a virtual screen, such as BEDROC?"
+relevant = [
+  { file = "rdkit/ML/Scoring/Scoring.py", symbol = "CalcBEDROC" },
+  { file = "rdkit/ML/Scoring/Scoring.py", symbol = "_RIEHelper" },
+]
+
+[[question]]
+id = "synthetic-difficulty"
+category = "concept"
+query = "How do I estimate how hard a compound would be to make?"
+relevant = [
+  { file = "Contrib/SA_Score/sascorer.py", symbol = "calculateScore" },
+]
+
+[[question]]
+id = "additive-sar"
+category = "concept"
+query = "Can I fit an additive SAR model in which each substituent adds a fixed amount to potency?"
+relevant = [
+  { file = "Contrib/FreeWilson/freewilson.py", symbol = "FWDecompose" },
+]
+
+[[question]]
+id = "electrotopological"
+category = "concept"
+query = "Where are the Kier and Hall electrotopological state values calculated for the atoms?"
+relevant = [
+  { file = "rdkit/Chem/EState/EState.py", symbol = "EStateIndices" },
+]
+
+[[question]]
+id = "pharmacophore-2d"
+category = "concept"
+query = "How do I make a fingerprint from pairs and triplets of pharmacophore points and the bond distances between them?"
+relevant = [
+  { file = "rdkit/Chem/Pharm2D/Generate.py", symbol = "Gen2DFingerprint" },
+]
+
+[[question]]
+id = "reaction-fp"
+category = "concept"
+query = "How can I turn a whole reaction into a fingerprint, so that similar transformations can be compared or classified?"
+relevant = [
+  { file = "Code/GraphMol/ChemReactions/ReactionFingerprints.cpp" },
+]
+
+[[question]]
+id = "probe-grid"
+category = "concept"
+query = "How do I calculate the interaction energy of a probe on a grid around a ligand, as in GRID or CoMFA?"
+relevant = [
+  { file = "Code/GraphMol/MolInteractionFields/MIFDescriptors.cpp" },
+]
+
+[[question]]
+id = "inchi"
+category = "concept"
+query = "How is an InChI made from a molecule?"
+relevant = [
+  { file = "External/INCHI-API/inchi.cpp", symbol = "MolToInchi" },
+]
+
+[[question]]
+id = "md-frames"
+category = "concept"
+query = "Can I load frames from an AMBER or GROMOS simulation and use them as conformers?"
+relevant = [
+  { file = "Code/GraphMol/Trajectory/Trajectory.cpp" },
+]
+
+[[question]]
+id = "locate-features"
+category = "concept"
+query = "How are the hydrogen bond donors, acceptors and aromatic centres of a molecule located from a feature definition file?"
+relevant = [
+  { file = "Code/GraphMol/MolChemicalFeatures/MolChemicalFeatureFactory.cpp" },
+]

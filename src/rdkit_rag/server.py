@@ -64,6 +64,8 @@ def result_to_dict(result: SearchResult) -> dict[str, Any]:
         "vector_rank": result.vector_rank,
         "keyword_rank": result.keyword_rank,
         "linked_from": result.linked_from,
+        "concept": result.concept,
+        "concepts": result.concepts,
         "python_names": result.python_names,
         "calls": result.calls.model_dump() if result.calls is not None else None,
     }
@@ -77,6 +79,8 @@ def result_from_dict(data: dict[str, Any]) -> SearchResult:
         vector_rank=data.get("vector_rank"),
         keyword_rank=data.get("keyword_rank"),
         linked_from=data.get("linked_from"),
+        concept=data.get("concept"),
+        concepts=list(data.get("concepts") or []),
         python_names=list(data.get("python_names") or []),
         calls=Chunk.model_validate(calls) if calls is not None else None,
     )

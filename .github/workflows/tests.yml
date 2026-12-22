@@ -29,6 +29,32 @@ jobs:
       - name: Lint
         run: ruff check --output-format=github .
 
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Lean
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+
+      - name: Check the proofs and compare them with the Python
+        env:
+          RDKIT_RAG_REQUIRE_LEAN: "1"
+        run: pytest -q tests/test_lean.py
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -60,3 +86,5 @@ jobs:
         run: |
           rdkit-rag --help
           python -c "from rdkit_rag.evaluation import default_questions_path, load_questions; n = len(load_questions(default_questions_path()).questions); print(n, 'questions'); assert n > 0"
+          rdkit-rag ontology check
+          rdkit-rag ontology export rdkit.ttl

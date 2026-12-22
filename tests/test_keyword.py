@@ -6,9 +6,9 @@ import pytest
 from rdkit_rag.config import Config
 from rdkit_rag.keyword import (
     KeywordIndex,
-    _stem,
     is_test_path,
     reciprocal_rank_fusion,
+    stem,
     tokenize,
 )
 from rdkit_rag.models import Chunk
@@ -65,12 +65,12 @@ class FakeEmbeddingService:
 
 def test_tokenize_splits_identifiers_but_keeps_them_whole():
     tokens = tokenize("MolToSmiles(sanitize_mol)")
-    assert _stem("moltosmiles") in tokens  # whole identifier
-    assert {"mol", _stem("smiles"), "sanitize_mol", _stem("sanitize")} <= set(tokens)
+    assert stem("moltosmiles") in tokens  # whole identifier
+    assert {"mol", stem("smiles"), "sanitize_mol", stem("sanitize")} <= set(tokens)
     assert "to" not in tokens  # stopword
 
 
-def test_tokenize_stems_so_words_meet_identifiers():
+def test_tokenizestems_so_words_meet_identifiers():
     assert "fingerprint" in tokenize("Where are Morgan fingerprints implemented?")
     assert "fingerprint" in tokenize("FingerprintGenerator")
     assert "where" not in tokenize("Where")
@@ -86,13 +86,13 @@ def test_tokenize_stems_so_words_meet_identifiers():
         ("rings", "ring"),
     ],
 )
-def test_stemmer_conflates_related_forms(words):
-    assert len({_stem(w) for w in words}) == 1
+def teststemmer_conflates_related_forms(words):
+    assert len({stem(w) for w in words}) == 1
 
 
-def test_stemmer_leaves_identifiers_with_digits_or_underscores():
-    assert _stem("sanitize_mol") == "sanitize_mol"
-    assert _stem("utf8encoding") == "utf8encoding"
+def teststemmer_leaves_identifiers_with_digits_or_underscores():
+    assert stem("sanitize_mol") == "sanitize_mol"
+    assert stem("utf8encoding") == "utf8encoding"
 
 
 @pytest.mark.parametrize(

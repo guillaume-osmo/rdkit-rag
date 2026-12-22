@@ -20,6 +20,10 @@ from dotenv import find_dotenv, load_dotenv
 load_dotenv(find_dotenv(usecwd=True))
 
 
+def _enabled(variable: str) -> bool:
+    return os.getenv(variable, "on").strip().lower() not in {"off", "0", "false", "no"}
+
+
 @dataclass(frozen=True)
 class Config:
     embedding_model: str = field(
@@ -41,14 +45,11 @@ class Config:
     server_url: str = field(
         default_factory=lambda: os.getenv("RDKIT_RAG_SERVER", "http://127.0.0.1:8765")
     )
+    # Use the shipped ontology of RDKit's concepts in search; "off" disables it.
+    use_ontology: bool = field(default_factory=lambda: _enabled("RDKIT_RAG_ONTOLOGY"))
     # Embed code together with plain-English descriptions (shipped ones and
     # those from `rdkit-rag describe`); "off" embeds the code alone.
-    use_descriptions: bool = field(
-        default_factory=lambda: (
-            os.getenv("RDKIT_RAG_DESCRIPTIONS", "on").strip().lower()
-            not in {"off", "0", "false", "no"}
-        )
-    )
+    use_descriptions: bool = field(default_factory=lambda: _enabled("RDKIT_RAG_DESCRIPTIONS"))
 
     @property
     def chunks_path(self) -> Path:

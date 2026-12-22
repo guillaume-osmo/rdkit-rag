@@ -1,0 +1,9 @@
+name = "rdkit_rag"
+defaultTargets = ["RdkitRag", "rdkit-rag-reference"]
+
+[[lean_lib]]
+name = "RdkitRag"
+
+[[lean_exe]]
+name = "rdkit-rag-reference"
+root = "Main"

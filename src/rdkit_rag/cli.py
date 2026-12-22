@@ -23,16 +23,19 @@ from .evaluation import (
     same_commit,
 )
 from .indexer import RepositoryNotFoundError, run_index
+from .linking import DefinitionIndex
 from .ollama_client import (
     OllamaClient,
     OllamaModelNotFoundError,
     OllamaRequestError,
     OllamaUnavailableError,
 )
+from .ontology import ConceptIndex, OntologyError, format_location, load_ontology
+from .rdf import code_to_turtle, ontology_to_turtle
 from .retriever import CorruptIndexError, EmptyIndexError, Retriever, SearchResult
 from .server import DEFAULT_PORT, SearchService, ServerUnavailableError, connect, make_server
 from .server import server_url as make_server_url
-from .store import load_chunks, load_metadata
+from .store import atomic_write, load_chunks, load_metadata
 
 
 class SearchMode(str, Enum):
@@ -56,6 +59,8 @@ def _describe_score(result) -> str:
         ranks.append(f"keyword #{result.keyword_rank}")
     if result.linked_from is not None:
         ranks.append(f"defines {result.linked_from}")
+    if result.concept is not None:
+        ranks.append(f"implements {result.concept}")
     suffix = f"  ({', '.join(ranks)})" if ranks else ""
     return f"Score: {result.score:.4g}{suffix}"
 
@@ -341,6 +346,113 @@ def serve(
         typer.echo()
     finally:
         server.server_close()
+
+
+ontology_app = typer.Typer(help="Browse, check and export the ontology of RDKit's concepts.")
+app.add_typer(ontology_app, name="ontology")
+
+ONTOLOGY_HELP = "Ontology file (TOML). Default: the one shipped for RDKit."
+
+
+def _load_ontology(path: Path | None):
+    try:
+        return load_ontology(path)
+    except OntologyError as e:
+        typer.secho(str(e), fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+
+
+def _index_chunks() -> list:
+    try:
+        return load_chunks(get_config().chunks_path)
+    except (OSError, ValueError) as e:
+        typer.secho(f"Could not read the index: {e}", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+
+
+@ontology_app.command("show")
+def ontology_show(
+    about: str = typer.Argument(..., help="A concept id, or any question or phrase."),
+) -> None:
+    """Show the concepts a phrase names, how they relate, and their code."""
+    ontology = _load_ontology(None)
+    if about in ontology.concepts:
+        found = [ontology.concepts[about]]
+    else:
+        found = ontology.focus(about)
+    if not found:
+        typer.echo("No concept found.")
+        raise typer.Exit(code=1)
+    for c in found:
+        typer.secho(f"{c.label} ({c.id}, {c.kind})", bold=True)
+        typer.echo(f"  {c.definition}")
+        rows = {
+            "also called": c.synonyms,
+            "is a": c.broader,
+            "kinds": ontology.narrower.get(c.id, ()),
+            "part of": c.part_of,
+            "parts": [o.id for o in ontology.concepts.values() if c.id in o.part_of],
+            "requires": c.requires,
+            "takes": c.input,
+            "produces": c.output,
+            "related": sorted(ontology.related(c.id)),
+            "code": [format_location(t) for t in ontology.implementations(c.id)],
+            "see also": c.close_match + c.related_match,
+        }
+        for name, values in rows.items():
+            if values:
+                typer.echo(f"  {name + ':':<13}{', '.join(values)}")
+        typer.echo()
+
+
+@ontology_app.command("check")
+def ontology_check(path: Path | None = typer.Argument(None, help=ONTOLOGY_HELP)) -> None:
+    """Check that the ontology is consistent and, if there is an index, that
+    the code it names exists."""
+    ontology = _load_ontology(path)
+    problems = ontology.problems()
+    for problem in problems:
+        typer.secho(problem, fg=typer.colors.RED)
+    chunks = _index_chunks()
+    missing = ConceptIndex(ontology, chunks).missing() if chunks else []
+    for concept_id, target in missing:
+        typer.secho(
+            f"Warning: {concept_id}: no indexed chunk matches {format_location(target)}",
+            fg=typer.colors.YELLOW,
+        )
+    typer.echo(
+        f"{len(ontology.concepts)} concepts, {len(problems)} problems, "
+        + (f"{len(missing)} missing code locations" if chunks else "code not checked (no index)")
+    )
+    if problems:
+        raise typer.Exit(code=1)
+
+
+@ontology_app.command("export")
+def ontology_export(
+    output: Path = typer.Argument(..., help="Turtle file to write, e.g. rdkit.ttl."),
+    code: bool = typer.Option(
+        False,
+        "--code",
+        help="Also export the indexed functions, their Python names, and the "
+        "documentation and tests that mention them.",
+    ),
+) -> None:
+    """Write the ontology as RDF (Turtle, using SKOS and OWL)."""
+    parts = [*ontology_to_turtle(_load_ontology(None))]
+    if code:
+        chunks = _index_chunks()
+        if not chunks:
+            typer.secho("No index yet: run `rdkit-rag index <repo>` first.", fg=typer.colors.RED)
+            raise typer.Exit(code=1)
+        parts += code_to_turtle(chunks, DefinitionIndex(chunks))
+    try:
+        with atomic_write(output) as f:
+            f.writelines(parts)
+    except OSError as e:
+        typer.secho(f"Cannot write {output}: {e}", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    typer.echo(f"Wrote {output}")
 
 
 class EvalMode(str, Enum):
