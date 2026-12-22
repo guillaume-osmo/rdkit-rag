@@ -81,7 +81,7 @@ class FakeSearcher:
         self.rankings = rankings
         self.calls: list[tuple[str, int, str]] = []
 
-    def search(self, query, top_k=8, mode="hybrid"):
+    def search(self, query, top_k=8, mode="hybrid", project=None):
         self.calls.append((query, top_k, mode))
         return [SearchResult(chunk=c, score=1.0) for c in self.rankings[query][:top_k]]
 

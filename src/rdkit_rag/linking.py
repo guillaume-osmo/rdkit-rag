@@ -50,9 +50,9 @@ _CODE_NAME_RE = re.compile(r"[a-z][A-Z]|[A-Z][a-z]+[A-Z]")
 _BINDING_RE = re.compile(r'\bdef\(\s*"(\w+)"\s*,')
 # A function call, optionally qualified (MolOps::findSSSR(...)), but not a
 # method call (mol.getNumAtoms(), ptr->getIdx()).
-_CALL_RE = re.compile(r"(?<![\w.>:])((?:\w+::)*)(\w+)\s*\(")
+CALL_RE = re.compile(r"(?<![\w.>:])((?:\w+::)*)(\w+)\s*\(")
 # Qualifiers of calls that never lead to RDKit implementations.
-_FOREIGN_QUALIFIERS = ("std::", "boost::", "python::", "nb::", "nanobind::", "RDLog::")
+FOREIGN_QUALIFIERS = ("std::", "boost::", "python::", "nb::", "nanobind::", "RDLog::")
 # Calls that construct an exception to throw (ValueErrorException(...))
 # rather than do the work. (Logging goes through RDLog::, skipped above.)
 _ERROR_SUFFIXES = ("Exception",)
@@ -122,9 +122,12 @@ def bindings(text: str) -> list[tuple[str, str]]:
     return found
 
 
-def _rank(path: str) -> int:
+def _rank(chunk: Chunk) -> int:
     """Which same-named definition to prefer: library code, then wrappers and
-    demos, then tests."""
+    demos, then tests, and RDKit's before those of projects that use it."""
+    path = chunk.file_path
+    if chunk.project is not None:
+        return 4 if is_test_path(path) else 3
     if is_test_path(path):
         return 2
     return 1 if is_wrapper(path) or "/Demos/" in path else 0
@@ -156,14 +159,16 @@ class DefinitionIndex:
                 continue
             name = short_name(chunk.symbol_name).lower()
             current = self._by_name.get(name)
-            if current is None or _rank(chunk.file_path) < _rank(chunks[current].file_path):
+            if current is None or _rank(chunk) < _rank(chunks[current]):
                 self._by_name[name] = i
 
         # For resolving bindings: C++ definitions by exact name, including
         # headers, since many small functions are defined inline there.
         self._cpp: dict[str, list[int]] = defaultdict(list)
         for i, chunk in enumerate(chunks):
-            if chunk.symbol_name and chunk.language == "C++" and not is_test_path(chunk.file_path):
+            if chunk.project is not None or is_test_path(chunk.file_path):
+                continue
+            if chunk.symbol_name and chunk.language == "C++":
                 name = short_name(chunk.symbol_name)
                 if name not in _TYPE_NAMES:
                     self._cpp[name].append(i)
@@ -175,6 +180,8 @@ class DefinitionIndex:
         targets: dict[str, set[int]] = defaultdict(set)
         helpers: dict[str, set[int]] = defaultdict(set)
         for chunk in chunks:
+            if chunk.project is not None:
+                continue  # bindings of the project's own C++ code
             if not is_wrapper(chunk.file_path) or "def(" not in chunk.content:
                 continue
             for python_name, function in bindings(chunk.content):
@@ -202,7 +209,7 @@ class DefinitionIndex:
             helper: found.pop() for helper, found in helper_targets.items() if len(found) == 1
         }
 
-    def _cpp_definition(self, qualified_name: str) -> int | None:
+    def cpp_definition(self, qualified_name: str) -> int | None:
         """The C++ definition of a (possibly qualified) name outside wrapper
         code, preferring implementation files to headers.
 
@@ -257,7 +264,7 @@ class DefinitionIndex:
         candidates = self._cpp.get(short_name(function), [])
         helpers = [i for i in candidates if self._chunks[i].file_path == wrapper_file]
         if not helpers:
-            definition = self._cpp_definition(function)
+            definition = self.cpp_definition(function)
             if definition is not None:
                 return None, definition
             helpers = [i for i in candidates if is_wrapper(self._chunks[i].file_path)]
@@ -267,14 +274,14 @@ class DefinitionIndex:
         helper = helpers[0]
         content = self._chunks[helper].content
         body = content[content.find("{") + 1 :] if "{" in content else ""
-        calls = _CALL_RE.findall(body)
+        calls = CALL_RE.findall(body)
         # The wrapped function is most likely a call with the same name
         # (DGeomHelpers::EmbedMolecule), then a qualified call
         # (MolOps::findSSSR) rather than a conversion utility.
         same_name = {python_name.lower(), short_name(function).lower()}
         calls.sort(key=lambda call: (call[1].lower() not in same_name, not call[0]))
         for qualifier, name in calls:
-            if qualifier.startswith(_FOREIGN_QUALIFIERS):
+            if qualifier.startswith(FOREIGN_QUALIFIERS):
                 continue
             # Unqualified calls must look like code names, so that local
             # variables constructed with parentheses (params(...)) are skipped.
@@ -282,7 +289,7 @@ class DefinitionIndex:
                 continue
             if name.endswith(_ERROR_SUFFIXES):
                 continue
-            definition = self._cpp_definition(qualifier + name)
+            definition = self.cpp_definition(qualifier + name)
             if definition is not None:
                 return helper, definition
         return None
@@ -314,11 +321,7 @@ class DefinitionIndex:
             chunk = self._chunks[direct]
             assert chunk.symbol_name is not None
             same_spelling = short_name(chunk.symbol_name) == name
-            if (
-                chunk.language == "C++"
-                and _rank(chunk.file_path) == 0
-                and (same_spelling or bound is None)
-            ):
+            if chunk.language == "C++" and _rank(chunk) == 0 and (same_spelling or bound is None):
                 return direct
         return bound if bound is not None else direct
 

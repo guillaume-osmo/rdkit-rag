@@ -18,11 +18,13 @@ import numpy as np
 
 from .config import Config
 from .embeddings import EmbeddingService
+from .indexer import ANY, MAIN
 from .keyword import KeywordIndex, chunks_fingerprint, reciprocal_rank_fusion
 from .linking import DefinitionIndex
 from .models import Chunk
-from .ontology import ConceptIndex, load_ontology
+from .ontology import Concept, ConceptIndex, load_ontology
 from .store import load_chunks, load_embeddings, load_metadata
+from .usage import UsageIndex
 
 SEARCH_MODES = ("hybrid", "vector", "keyword")
 
@@ -60,6 +62,9 @@ class SearchResult:
     python_names: list[str] = field(default_factory=list)
     # For Boost.Python wrapper code: the implementation it calls.
     calls: Chunk | None = None
+    # Project code: the RDKit names it uses, and the concepts those belong to.
+    uses: list[str] = field(default_factory=list)
+    uses_concepts: list[str] = field(default_factory=list)
 
 
 def cosine_similarity_search(
@@ -95,6 +100,7 @@ class Retriever:
         self._keyword_index: KeywordIndex | None = None
         self._definitions: DefinitionIndex | None = None
         self._concepts: ConceptIndex | None = None
+        self._usage: UsageIndex | None = None
 
     @property
     def embedding_service(self) -> EmbeddingService:
@@ -153,6 +159,28 @@ class Retriever:
         return self._concepts
 
     @property
+    def usage(self) -> UsageIndex:
+        if self._usage is None:
+            assert self._chunks is not None
+            self._usage = UsageIndex(self._chunks, self.definitions, self.concepts)
+        return self._usage
+
+    def scope(self, project: str | None) -> set[int] | None:
+        """The chunks of one project, of "any" project, or of RDKit itself
+        ("rdkit"); None for all chunks."""
+        if project is None:
+            return None
+        if project == ANY:
+            found = {i for i, c in enumerate(self.chunks) if c.project is not None}
+        else:
+            wanted = None if project == MAIN else project
+            found = {i for i, c in enumerate(self.chunks) if c.project == wanted}
+        if not found:
+            names = [MAIN, *sorted({c.project for c in self.chunks if c.project})]
+            raise ValueError(f"No project {project!r} in the index; it has {', '.join(names)}")
+        return found
+
+    @property
     def chunks(self) -> list[Chunk]:
         """All indexed chunks, in index order."""
         self._load()
@@ -188,9 +216,16 @@ class Retriever:
             )
         return cosine_similarity_search(query_embedding, self._embeddings, top_k)
 
-    def search(self, query: str, top_k: int = 8, mode: str = "hybrid") -> list[SearchResult]:
-        results = self._search(query, top_k, mode)
+    def search(
+        self, query: str, top_k: int = 8, mode: str = "hybrid", project: str | None = None
+    ) -> list[SearchResult]:
+        """The best chunks for a query, from everything indexed or from one
+        project ("any": all of them, "rdkit": RDKit itself)."""
+        results = self._search(query, top_k, mode, project)
         for result, i in results:
+            if result.chunk.uses:
+                result.uses = self.usage.names(i)
+                result.uses_concepts = [c.label for c in self.usage.concepts(i)]
             result.python_names = self.definitions.python_names(i)
             if self.concepts is not None:
                 result.concepts = [c.label for c in self.concepts.concepts(i)]
@@ -198,23 +233,36 @@ class Retriever:
             result.calls = self.chunks[calls] if calls is not None else None
         return [result for result, _ in results]
 
-    def _search(self, query: str, top_k: int, mode: str) -> list[tuple[SearchResult, int]]:
+    def _search(
+        self, query: str, top_k: int, mode: str, project: str | None = None
+    ) -> list[tuple[SearchResult, int]]:
         """Results paired with their chunk indexes."""
         if mode not in SEARCH_MODES:
             raise ValueError(f"Unknown search mode {mode!r}; expected one of {SEARCH_MODES}")
         self._load()
         assert self._chunks is not None
         chunks = self._chunks
+        scope = self.scope(project)
+
+        def vector_hits(n: int) -> list[tuple[int, float]]:
+            if scope is None:
+                return self._vector_hits(query, n)
+            return [h for h in self._vector_hits(query, len(chunks)) if h[0] in scope][:n]
+
+        def keyword_hits(n: int) -> list[tuple[int, float]]:
+            if scope is None:
+                return self.keyword_index.search(query, n)
+            return [h for h in self.keyword_index.search(query, len(chunks)) if h[0] in scope][:n]
 
         if mode == "vector":
-            hits = self._vector_hits(query, top_k)
+            hits = vector_hits(top_k)
             return [
                 (SearchResult(chunk=chunks[i], score=s, vector_rank=r), i)
                 for r, (i, s) in enumerate(hits, start=1)
             ]
 
         if mode == "keyword":
-            hits = self.keyword_index.search(query, top_k)
+            hits = keyword_hits(top_k)
             return [
                 (SearchResult(chunk=chunks[i], score=s, keyword_rank=r), i)
                 for r, (i, s) in enumerate(hits, start=1)
@@ -223,20 +271,23 @@ class Retriever:
         candidates = max(top_k, HYBRID_CANDIDATES)
         # Every chunk by similarity: which part of a file implements a concept
         # may need ranks beyond the candidates.
-        similar = [i for i, _ in self._vector_hits(query, len(chunks))]
-        keyword_hits = self.keyword_index.search(query, candidates)
+        similar = [i for i, _ in vector_hits(len(chunks))]
+        by_keyword = [i for i, _ in keyword_hits(candidates)]
         vector_ranks = {i: r for r, i in enumerate(similar[:candidates], start=1)}
-        keyword_ranks = {i: r for r, (i, _) in enumerate(keyword_hits, start=1)}
-        fused = reciprocal_rank_fusion([similar[:candidates], [i for i, _ in keyword_hits]])
+        keyword_ranks = {i: r for r, i in enumerate(by_keyword, start=1)}
+        fused = reciprocal_rank_fusion([similar[:candidates], by_keyword])
 
         # Merge in the definitions of code names that the top doc/header
         # results mention, as a third ranking.
         ranking = [i for i, _ in fused]
         links = {}
         for link in self.definitions.links(ranking):
-            links.setdefault(link.definition, link)
+            if scope is None or link.definition in scope:
+                links.setdefault(link.definition, link)
         # The code of the concepts named in the question is a fourth ranking.
-        implementing = self.concepts.implementing(query, similar) if self.concepts else {}
+        implementing: dict[int, Concept] = {}
+        if self.concepts and project in (None, MAIN):
+            implementing = self.concepts.implementing(query, similar)
         extra = [list(r) for r in (links, implementing) if r]
         if extra:
             fused = reciprocal_rank_fusion([ranking, *extra])

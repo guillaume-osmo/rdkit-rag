@@ -215,7 +215,7 @@ _TRAILING_RETURN_RE = re.compile(r"[\w:<>,*&\s]+")
 
 # Signatures longer than this are not worth regex-matching (and pathological
 # lines, e.g. generated code, can't slow indexing down).
-_MAX_SIGNATURE_CHARS = 600
+_MAX_SIGNATURE_CHARS = 2000
 
 _CONTROL_KEYWORDS = {
     "if",
@@ -250,7 +250,7 @@ _CLASS_NAME_RE = re.compile(
 )
 
 # How many physical lines a signature may span before we give up.
-_MAX_SIGNATURE_LINES = 8
+_MAX_SIGNATURE_LINES = 40
 # How many lines after the signature we look for the opening brace.
 _MAX_BRACE_LOOKAHEAD = 6
 # How many lines a `template <...>` header above a function may span.

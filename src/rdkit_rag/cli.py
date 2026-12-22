@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import Counter
 from enum import Enum
 from pathlib import Path
 
@@ -22,7 +23,12 @@ from .evaluation import (
     report_to_dict,
     same_commit,
 )
-from .indexer import RepositoryNotFoundError, run_index
+from .indexer import (
+    ProjectError,
+    RepositoryNotFoundError,
+    parse_project,
+    run_index,
+)
 from .linking import DefinitionIndex
 from .ollama_client import (
     OllamaClient,
@@ -36,6 +42,7 @@ from .retriever import CorruptIndexError, EmptyIndexError, Retriever, SearchResu
 from .server import DEFAULT_PORT, SearchService, ServerUnavailableError, connect, make_server
 from .server import server_url as make_server_url
 from .store import atomic_write, load_chunks, load_metadata
+from .usage import UsageIndex
 
 
 class SearchMode(str, Enum):
@@ -65,6 +72,12 @@ def _describe_score(result) -> str:
     return f"Score: {result.score:.4g}{suffix}"
 
 
+PROJECT_HELP = (
+    "Search only this project (see `rdkit-rag projects`), 'any' for all projects without "
+    "RDKit, or 'rdkit' for RDKit itself. Default: everything indexed."
+)
+
+
 class _Searcher:
     """Searches through a running `rdkit-rag serve` if there is one for this
     index, otherwise in this process."""
@@ -72,14 +85,16 @@ class _Searcher:
     def __init__(self, config: Config):
         self.config = config
 
-    def search(self, query: str, top_k: int = 8, mode: str = "hybrid") -> list[SearchResult]:
+    def search(
+        self, query: str, top_k: int = 8, mode: str = "hybrid", project: str | None = None
+    ) -> list[SearchResult]:
         client = connect(self.config)
         if client is not None:
             try:
-                return client.search(query, top_k=top_k, mode=mode)
+                return client.search(query, top_k=top_k, mode=mode, project=project)
             except ServerUnavailableError:
                 pass  # the server went away: search here instead
-        return Retriever(self.config).search(query, top_k=top_k, mode=mode)
+        return Retriever(self.config).search(query, top_k=top_k, mode=mode, project=project)
 
 
 app = typer.Typer(
@@ -95,6 +110,16 @@ def index(
     force: bool = typer.Option(
         False, "--force", help="Re-embed everything (ignore existing embeddings)."
     ),
+    with_projects: list[str] = typer.Option(
+        [],
+        "--with",
+        metavar="[NAME=]PATH",
+        help="Also index a project that uses RDKit (repeatable). Remembered: later runs "
+        "update it too.",
+    ),
+    without: list[str] = typer.Option(
+        [], "--without", metavar="NAME", help="Stop indexing a project (repeatable)."
+    ),
 ) -> None:
     """Build the index, or update it after the repository changes.
 
@@ -102,9 +127,26 @@ def index(
     it again after every git pull.
     """
     config = get_config()
+    metadata = load_metadata(config.metadata_path)
+    projects = {n: Path(p.path) for n, p in metadata.projects.items()} if metadata else {}
+    for name in without:
+        if projects.pop(name, None) is None:
+            typer.secho(f"No project {name!r} in the index.", fg=typer.colors.RED)
+            raise typer.Exit(code=1)
+    added: set[str] = set()
+    for text in with_projects:
+        name, path = parse_project(text)
+        if name in added:
+            typer.secho(
+                f"Two projects are named {name!r}; name one with --with NAME=PATH.",
+                fg=typer.colors.RED,
+            )
+            raise typer.Exit(code=1)
+        added.add(name)
+        projects[name] = path
     try:
-        result = run_index(repo_path, config, force=force)
-    except RepositoryNotFoundError as e:
+        result = run_index(repo_path, config, force=force, projects=projects)
+    except (RepositoryNotFoundError, ProjectError) as e:
         typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
 
@@ -115,6 +157,8 @@ def index(
     typer.echo(f"Files scanned: {result.files_scanned}")
     typer.echo(f"Files indexed: {result.files_indexed}")
     typer.echo(f"Chunks: {result.chunks_created:,}")
+    for name, info in result.projects.items():
+        typer.echo(f"  of project {name}: {info.num_chunks:,}")
     if config.use_descriptions:
         typer.echo(f"With descriptions: {result.chunks_described:,}")
     if result.full_rebuild:
@@ -227,11 +271,12 @@ def search(
     query: str = typer.Argument(..., help="Natural-language search query."),
     top_k: int = typer.Option(8, "--top-k", min=1, help="Number of results to return."),
     mode: SearchMode = typer.Option(SearchMode.hybrid, "--mode", help=MODE_HELP),
+    project: str | None = typer.Option(None, "--project", help=PROJECT_HELP),
 ) -> None:
     """Search the indexed repository with a natural-language query."""
     config = get_config()
     try:
-        results = _Searcher(config).search(query, top_k=top_k, mode=mode.value)
+        results = _Searcher(config).search(query, top_k=top_k, mode=mode.value, project=project)
     except (EmptyIndexError, CorruptIndexError, ValueError) as e:
         typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
@@ -266,6 +311,79 @@ def search(
 
 
 @app.command()
+def projects() -> None:
+    """List the projects indexed next to RDKit and how much RDKit they use."""
+    metadata = load_metadata(get_config().metadata_path)
+    if metadata is None or not metadata.projects:
+        typer.echo("No projects. Add one with: rdkit-rag index <rdkit> --with <project>")
+        return
+    retriever = _loaded_retriever()
+    users = Counter(retriever.chunks[i].project for i in retriever.usage.uses)
+    for name, info in metadata.projects.items():
+        commit = f" at {info.commit[:12]}" if info.commit else ""
+        typer.echo(f"{name}: {info.path}{commit}")
+        typer.echo(f"  {info.num_chunks:,} chunks, {users[name]:,} use RDKit")
+
+
+def _loaded_retriever() -> Retriever:
+    retriever = Retriever(get_config())
+    try:
+        _ = retriever.chunks
+    except (EmptyIndexError, CorruptIndexError, ValueError) as e:
+        typer.secho(str(e), fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    return retriever
+
+
+@app.command()
+def uses(
+    what: str = typer.Argument(
+        ..., help="An RDKit function (MolToSmiles) or a concept (canonicalization)."
+    ),
+    project: str | None = typer.Option(None, "--project", help="Look only in this project."),
+) -> None:
+    """Find where your projects use an RDKit function or a concept.
+
+    Found from the imports and calls in the code, not by similarity, so the
+    list is complete except for methods of RDKit objects, `import *`, and
+    RDKit modules re-exported by a project.
+    """
+    retriever = _loaded_retriever()
+    usage = retriever.usage
+    try:
+        scope = retriever.scope(project)
+    except ValueError as e:
+        typer.secho(str(e), fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    ids: set[str] = set()
+    found = usage.users_of_name(what)
+    if not found and retriever.concepts is not None:
+        ontology = retriever.concepts.ontology
+        named = [ontology.concepts[what]] if what in ontology.concepts else ontology.focus(what)
+        ids = {i for c in named for i in ontology.with_narrower(c.id)}
+        if named:
+            typer.echo(f"Concept: {', '.join(c.label for c in named)}")
+        found = usage.users_of_concepts(ids)
+    found = [i for i in found if scope is None or i in scope]
+    if not found:
+        typer.echo(f"No project code found that uses {what!r}.")
+        raise typer.Exit(code=1)
+    current = None
+    for i in found:
+        chunk = retriever.chunks[i]
+        if chunk.project != current:
+            current = chunk.project
+            typer.echo()
+            typer.secho(str(current), bold=True)
+        names = usage.names_for(i, what, ids)
+        where = f"{chunk.file_path}:{chunk.start_line}-{chunk.end_line}"
+        typer.echo(f"  {where}  {chunk.symbol_name or '(top level)'}")
+        typer.echo(f"      {', '.join(names)}")
+    typer.echo()
+    typer.echo(f"{len(found)} place{'' if len(found) == 1 else 's'}")
+
+
+@app.command()
 def ask(
     question: str = typer.Argument(..., help="Natural-language question."),
     top_k: int = typer.Option(6, "--top-k", min=1, help="Number of chunks to retrieve."),
@@ -273,6 +391,7 @@ def ask(
     show_context: bool = typer.Option(
         False, "--show-context", help="Print the retrieved context sent to Ollama."
     ),
+    project: str | None = typer.Option(None, "--project", help=PROJECT_HELP),
 ) -> None:
     """Answer a question about the repository using retrieved code + Ollama."""
     config = get_config()
@@ -280,7 +399,12 @@ def ask(
 
     try:
         result = answer_question(
-            question, _Searcher(config), ollama_client, top_k=top_k, mode=mode.value
+            question,
+            _Searcher(config),
+            ollama_client,
+            top_k=top_k,
+            mode=mode.value,
+            project=project,
         )
     except (EmptyIndexError, CorruptIndexError, OllamaRequestError, ValueError) as e:
         typer.secho(str(e), fg=typer.colors.RED)
@@ -397,6 +521,7 @@ def ontology_show(
             "produces": c.output,
             "related": sorted(ontology.related(c.id)),
             "code": [format_location(t) for t in ontology.implementations(c.id)],
+            "api": c.api,
             "see also": c.close_match + c.related_match,
         }
         for name, values in rows.items():
@@ -414,15 +539,23 @@ def ontology_check(path: Path | None = typer.Argument(None, help=ONTOLOGY_HELP))
     for problem in problems:
         typer.secho(problem, fg=typer.colors.RED)
     chunks = _index_chunks()
-    missing = ConceptIndex(ontology, chunks).missing() if chunks else []
+    connected = ConceptIndex(ontology, chunks)
+    missing = connected.missing() if chunks else []
+    missing_api = connected.missing_api() if chunks else []
     for concept_id, target in missing:
         typer.secho(
             f"Warning: {concept_id}: no indexed chunk matches {format_location(target)}",
             fg=typer.colors.YELLOW,
         )
+    for concept_id, name in missing_api:
+        typer.secho(f"Warning: {concept_id}: RDKit has no {name}", fg=typer.colors.YELLOW)
     typer.echo(
         f"{len(ontology.concepts)} concepts, {len(problems)} problems, "
-        + (f"{len(missing)} missing code locations" if chunks else "code not checked (no index)")
+        + (
+            f"{len(missing)} missing code locations, {len(missing_api)} missing names"
+            if chunks
+            else "code not checked (no index)"
+        )
     )
     if problems:
         raise typer.Exit(code=1)
@@ -435,7 +568,7 @@ def ontology_export(
         False,
         "--code",
         help="Also export the indexed functions, their Python names, and the "
-        "documentation and tests that mention them.",
+        "documentation and tests that mention them, and what your projects use.",
     ),
 ) -> None:
     """Write the ontology as RDF (Turtle, using SKOS and OWL)."""
@@ -445,7 +578,9 @@ def ontology_export(
         if not chunks:
             typer.secho("No index yet: run `rdkit-rag index <repo>` first.", fg=typer.colors.RED)
             raise typer.Exit(code=1)
-        parts += code_to_turtle(chunks, DefinitionIndex(chunks))
+        definitions = DefinitionIndex(chunks)
+        usage = UsageIndex(chunks, definitions, ConceptIndex(_load_ontology(None), chunks))
+        parts += code_to_turtle(chunks, definitions, usage)
     try:
         with atomic_write(output) as f:
             f.writelines(parts)
@@ -481,6 +616,7 @@ def eval_command(
     output: Path | None = typer.Option(
         None, "--output", help="Also write the full results as JSON to this file."
     ),
+    project: str | None = typer.Option(None, "--project", help=PROJECT_HELP),
 ) -> None:
     """Measure retrieval quality (Recall@k, MRR) on a fixed question set."""
     questions_path = questions if questions is not None else default_questions_path()
@@ -523,8 +659,8 @@ def eval_command(
     reports = []
     try:
         for m in modes:
-            reports.append(evaluate(retriever, question_set, m, ks))
-    except CorruptIndexError as e:
+            reports.append(evaluate(retriever, question_set, m, ks, project))
+    except (CorruptIndexError, ValueError) as e:
         typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
 

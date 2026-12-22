@@ -55,6 +55,8 @@ class Question:
     query: str
     category: str
     relevant: tuple[Target, ...]
+    # Search only this project (None: everything indexed).
+    project: str | None = None
 
 
 @dataclass
@@ -86,6 +88,10 @@ def _parse_question(raw: Any, n: int) -> Question:
     query = _string(raw["query"], f"{where}: 'query'")
     category = _string(raw.get("category", "uncategorized"), f"{where}: 'category'")
 
+    project = raw.get("project")
+    if project is not None:
+        project = _string(project, f"{where}: 'project'")
+
     relevant = raw["relevant"]
     if not isinstance(relevant, list) or not relevant:
         raise QuestionSetError(f"{where} has no relevant locations")
@@ -103,7 +109,9 @@ def _parse_question(raw: Any, n: int) -> Question:
                 symbol=None if symbol is None else _string(symbol, f"{where}: 'symbol'"),
             )
         )
-    return Question(id=qid, query=query, category=category, relevant=tuple(targets))
+    return Question(
+        id=qid, query=query, category=category, relevant=tuple(targets), project=project
+    )
 
 
 def load_questions(path: Path) -> QuestionSet:
@@ -167,7 +175,9 @@ def missing_targets(chunks: list[Chunk], question_set: QuestionSet) -> list[tupl
 
 
 class Searcher(Protocol):
-    def search(self, query: str, top_k: int = ..., mode: str = ...) -> list: ...
+    def search(
+        self, query: str, top_k: int = ..., mode: str = ..., project: str | None = ...
+    ) -> list: ...
 
 
 @dataclass
@@ -201,12 +211,17 @@ def evaluate(
     question_set: QuestionSet,
     mode: str,
     ks: tuple[int, ...] = DEFAULT_KS,
+    project: str | None = None,
 ) -> ModeReport:
+    """Rank the relevant code of every question. project overrides the project
+    a question names."""
     ks = tuple(sorted(set(ks)))
     depth = ks[-1]
     ranks: dict[str, int | None] = {}
     for question in question_set.questions:
-        results = searcher.search(question.query, top_k=depth, mode=mode)
+        results = searcher.search(
+            question.query, top_k=depth, mode=mode, project=project or question.project
+        )
         ranks[question.id] = first_relevant_rank(
             [result.chunk for result in results], question.relevant
         )

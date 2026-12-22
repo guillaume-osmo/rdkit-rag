@@ -73,6 +73,21 @@ rr:exercises a owl:ObjectProperty ;
     rdfs:domain rr:Passage ; rdfs:range rr:CodeLocation ;
     rdfs:comment "The test mentions the function by name (found by name, not by parsing)."@en .
 
+rr:Project a owl:Class ;
+    rdfs:comment "A code base that uses RDKit."@en .
+rr:inProject a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rr:CodeLocation ; rdfs:range rr:Project .
+rr:uses a owl:ObjectProperty ;
+    rdfs:domain rr:CodeLocation ; rdfs:range rr:CodeLocation ;
+    rdfs:comment "Code of a project and the RDKit code it uses (found from its imports and calls)."@en .
+rr:usesConcept a owl:ObjectProperty ;
+    rdfs:domain rr:CodeLocation ; rdfs:range rr:Concept ;
+    rdfs:comment "Code of a project and a concept whose RDKit code it uses."@en .
+
+rr:apiName a owl:DatatypeProperty ; rdfs:domain rr:Concept ; rdfs:range xsd:string ;
+    rdfs:comment "A name in RDKit's API that gives access to the concept; a final * stands for any ending."@en .
+rr:usesName a owl:DatatypeProperty ; rdfs:domain rr:CodeLocation ; rdfs:range xsd:string ;
+    rdfs:comment "The full RDKit name as the project uses it."@en .
 rr:path a owl:DatatypeProperty ; rdfs:range xsd:string .
 rr:symbol a owl:DatatypeProperty ; rdfs:domain rr:CodeLocation ; rdfs:range xsd:string .
 rr:startLine a owl:DatatypeProperty ; rdfs:range xsd:integer .

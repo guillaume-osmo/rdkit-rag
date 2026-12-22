@@ -5,13 +5,18 @@ seconds; embedding takes minutes. So every run re-chunks everything, then
 reuses the stored embedding of any chunk whose embedded text is unchanged
 and embeds only new or changed chunks. The result is the same as a full
 rebuild, but updating after a typical merge embeds only a few dozen chunks.
+
+Projects that use RDKit can be indexed next to it. Their files are stored as
+"<project>/<path>", and their code with the RDKit names it uses (usage.py).
 """
 
 from __future__ import annotations
 
 import hashlib
+import re
 import subprocess
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +29,7 @@ from .keyword import KeywordIndex
 from .models import Chunk
 from .scanner import scan_repository
 from .store import (
+    ProjectInfo,
     load_chunks,
     load_embeddings,
     load_metadata,
@@ -32,10 +38,23 @@ from .store import (
     save_embeddings,
     save_metadata,
 )
+from .usage import with_uses
+
+# The name of the main repository where projects are named (search --project).
+MAIN = "rdkit"
+# All projects without the main repository.
+ANY = "any"
+# A project's name starts its file paths, so it has to be a plain directory
+# name that citations can contain.
+_PROJECT_RE = re.compile(r"\w[\w.+-]*", re.ASCII)
 
 
 class RepositoryNotFoundError(Exception):
     pass
+
+
+class ProjectError(Exception):
+    """A project cannot be indexed under the given name."""
 
 
 @dataclass
@@ -54,6 +73,7 @@ class IndexResult:
     embedding_model: str
     repository_commit: str | None
     data_dir: Path
+    projects: dict[str, ProjectInfo] = field(default_factory=dict)
 
 
 def embedding_key(text: str) -> str:
@@ -98,17 +118,62 @@ def _reusable_embeddings(config: Config) -> dict[str, np.ndarray]:
     }
 
 
+def parse_project(text: str) -> tuple[str, Path]:
+    """ "path" (named after its directory) or "name=path"."""
+    name, equals, path = text.partition("=")
+    if not equals:
+        name, path = "", text
+    resolved = Path(path).expanduser().resolve()
+    return name or resolved.name, resolved
+
+
+def _check_projects(repo_path: Path, projects: Mapping[str, Path]) -> None:
+    for name, path in projects.items():
+        if not _PROJECT_RE.fullmatch(name):
+            raise ProjectError(
+                f"{name!r} cannot be a project name (letters, digits and . _ + - only); "
+                f"choose one with NAME={path}"
+            )
+        # Its files would get the same paths as RDKit's.
+        if name.lower() in (MAIN, ANY) or (repo_path / name).exists():
+            raise ProjectError(
+                f"The name {name!r} is already taken; choose another with NAME={path}"
+            )
+        if not path.is_dir():
+            raise RepositoryNotFoundError(f"Project {name!r}: not a directory: {path}")
+        if path == repo_path:
+            raise ProjectError(f"Project {name!r} is the main repository itself: {path}")
+
+
+def _project_chunks(name: str, root: Path, config: Config) -> list[Chunk]:
+    chunks: list[Chunk] = []
+    for relative_path in scan_repository(root, config.max_file_size_bytes):
+        found = chunk_file(root, relative_path, max_chunk_lines=config.max_chunk_lines)
+        if not found:
+            continue
+        source = (root / relative_path).read_text(encoding="utf-8", errors="ignore")
+        path = f"{name}/{relative_path}"
+        for c in with_uses(found, source):
+            new_id = Chunk.make_id(path, c.symbol_name, c.start_line, c.end_line)
+            chunks.append(c.model_copy(update={"id": new_id, "file_path": path, "project": name}))
+    return chunks
+
+
 def run_index(
     repo_path: Path,
     config: Config,
     force: bool = False,
     embedding_service: EmbeddingService | None = None,
+    projects: Mapping[str, Path] | None = None,
 ) -> IndexResult:
     """Build the index, or update an existing one. force=True ignores any
-    existing embeddings and re-embeds everything."""
+    existing embeddings and re-embeds everything. projects are the projects to
+    index next to the repository, by name."""
     repo_path = repo_path.resolve()
     if not repo_path.is_dir():
         raise RepositoryNotFoundError(f"Not a directory: {repo_path}")
+    projects = {name: path.resolve() for name, path in (projects or {}).items()}
+    _check_projects(repo_path, projects)
 
     relative_paths = scan_repository(repo_path, config.max_file_size_bytes)
 
@@ -119,6 +184,13 @@ def run_index(
         if file_chunks:
             files_indexed += 1
             all_chunks.extend(file_chunks)
+    project_info = {}
+    for name, path in projects.items():
+        found = _project_chunks(name, path, config)
+        project_info[name] = ProjectInfo(
+            path=str(path), commit=git_commit(path), num_chunks=len(found)
+        )
+        all_chunks.extend(found)
     all_chunks = with_descriptions(all_chunks, available_descriptions(config))
     chunks_described = sum(chunk.description is not None for chunk in all_chunks)
 
@@ -158,6 +230,7 @@ def run_index(
         repository_commit=commit,
         chunks_reused=chunks_reused,
         chunks_described=chunks_described,
+        projects=project_info,
     )
     save_metadata(metadata, config.metadata_path)
 
@@ -173,4 +246,5 @@ def run_index(
         embedding_model=config.embedding_model,
         repository_commit=commit,
         data_dir=config.data_dir,
+        projects=project_info,
     )

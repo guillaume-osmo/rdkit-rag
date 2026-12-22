@@ -68,6 +68,8 @@ def result_to_dict(result: SearchResult) -> dict[str, Any]:
         "concepts": result.concepts,
         "python_names": result.python_names,
         "calls": result.calls.model_dump() if result.calls is not None else None,
+        "uses": result.uses,
+        "uses_concepts": result.uses_concepts,
     }
 
 
@@ -83,6 +85,8 @@ def result_from_dict(data: dict[str, Any]) -> SearchResult:
         concepts=list(data.get("concepts") or []),
         python_names=list(data.get("python_names") or []),
         calls=Chunk.model_validate(calls) if calls is not None else None,
+        uses=list(data.get("uses") or []),
+        uses_concepts=list(data.get("uses_concepts") or []),
     )
 
 
@@ -122,10 +126,12 @@ class SearchService:
         self.retriever.search("warm up", top_k=1)
         return len(chunks)
 
-    def search(self, query: str, top_k: int, mode: str) -> list[SearchResult]:
+    def search(
+        self, query: str, top_k: int, mode: str, project: str | None = None
+    ) -> list[SearchResult]:
         with self._lock:
             self._reload_if_changed()
-            return self.retriever.search(query, top_k=top_k, mode=mode)
+            return self.retriever.search(query, top_k=top_k, mode=mode, project=project)
 
 
 def _handler(service: SearchService, quiet: bool) -> type[BaseHTTPRequestHandler]:
@@ -176,6 +182,9 @@ def _handler(service: SearchService, quiet: bool) -> type[BaseHTTPRequestHandler
                 query = str(request["query"])
                 top_k = int(request.get("top_k", 8))
                 mode = str(request.get("mode", "hybrid"))
+                project = request.get("project")
+                if project is not None and not isinstance(project, str):
+                    raise ValueError("project must be a string")
                 if not 1 <= top_k <= MAX_TOP_K:
                     raise ValueError(f"top_k must be 1-{MAX_TOP_K}")
             except (ValueError, KeyError, TypeError, AttributeError) as e:
@@ -184,7 +193,7 @@ def _handler(service: SearchService, quiet: bool) -> type[BaseHTTPRequestHandler
 
             start = time.perf_counter()
             try:
-                results = service.search(query, top_k, mode)
+                results = service.search(query, top_k, mode, project)
             except tuple(_ERRORS.values()) as e:
                 self._send(400, {"error": str(e), "type": type(e).__name__})
                 return
@@ -246,8 +255,10 @@ class SearchClient:
         data_dir = payload.get("data_dir")
         return data_dir if status == 200 and isinstance(data_dir, str) else None
 
-    def search(self, query: str, top_k: int = 8, mode: str = "hybrid") -> list[SearchResult]:
-        payload = {"query": query, "top_k": top_k, "mode": mode}
+    def search(
+        self, query: str, top_k: int = 8, mode: str = "hybrid", project: str | None = None
+    ) -> list[SearchResult]:
+        payload = {"query": query, "top_k": top_k, "mode": mode, "project": project}
         status, response = self._request("/search", payload, SEARCH_TIMEOUT)
         if status != 200:
             error = _ERRORS.get(response.get("type", ""), ServerUnavailableError)

@@ -100,7 +100,7 @@ def test_answer_checks_citations_against_the_included_chunks_only():
     results = [SearchResult(chunk=c, score=1.0) for c in CONTEXT]
 
     class Search:
-        def search(self, query, top_k, mode):
+        def search(self, query, top_k, mode, project):
             return results
 
     class Model:
@@ -119,7 +119,7 @@ def test_the_model_is_shown_how_to_cite_each_source():
     sent = {}
 
     class Search:
-        def search(self, query, top_k, mode):
+        def search(self, query, top_k, mode, project):
             return [result]
 
     class Model:

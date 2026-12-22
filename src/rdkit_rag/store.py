@@ -21,6 +21,14 @@ from pydantic import BaseModel
 from .models import Chunk
 
 
+class ProjectInfo(BaseModel):
+    """A project that uses RDKit, indexed next to it."""
+
+    path: str
+    commit: str | None = None
+    num_chunks: int = 0
+
+
 class IndexMetadata(BaseModel):
     repository_path: str
     repository_name: str
@@ -32,6 +40,8 @@ class IndexMetadata(BaseModel):
     chunks_reused: int = 0
     # Chunks embedded with a plain-English description (descriptions.py).
     chunks_described: int = 0
+    # Projects indexed next to the repository, by name.
+    projects: dict[str, ProjectInfo] = {}
 
 
 @contextmanager
@@ -107,6 +117,7 @@ def make_metadata(
     repository_commit: str | None = None,
     chunks_reused: int = 0,
     chunks_described: int = 0,
+    projects: dict[str, ProjectInfo] | None = None,
 ) -> IndexMetadata:
     return IndexMetadata(
         repository_path=str(repository_path.resolve()),
@@ -117,6 +128,7 @@ def make_metadata(
         repository_commit=repository_commit,
         chunks_reused=chunks_reused,
         chunks_described=chunks_described,
+        projects=projects or {},
     )
 
 

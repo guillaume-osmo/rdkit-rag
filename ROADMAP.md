@@ -22,7 +22,7 @@ measure first, then improve retrieval, then deepen code understanding.
 - An ontology of RDKit concepts linked to their code, used in search and
   exported as RDF
 - Core functions compared with proved Lean versions
-- 262 unit tests, no model download needed to run them
+- 298 unit tests, no model download needed to run them
 
 Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
 ~20 min for a first full index, ~16 s for an update with no changes,
@@ -62,6 +62,15 @@ with qwen3:1.7b.
 - [x] **Ontology**: 229 concepts with synonyms, relations and the code that
   implements them, fused into hybrid search. On 40 blind questions MRR
   0.43 -> 0.55, R@10 0.70 -> 0.85 (`bge-small`).
+- [x] **Projects that use RDKit**: indexed next to it, with links from their
+  code to the RDKit functions and concepts they use.
+  Tried and rejected on 30 blind questions about the projects (the 23 in
+  `eval/project_questions.toml` and 7 others):
+  - Merging project code that uses the concepts of the question into the
+    ranking: MRR 0.30 -> 0.32, but R@10 0.57 -> 0.53.
+  - Embedding project code with the names of the concepts it uses: R@10
+    0.57 -> 0.50; with their definitions too: R@10 unchanged, MRR
+    0.30 -> 0.31.
 - [ ] **Remaining concept misses** (R@10 0.63 before the ontology): often the explaining docs
   never name the function, or the question uses words the code doesn't
   ("octanol-water partition" for Crippen logP, "drug-likeness" for QED).

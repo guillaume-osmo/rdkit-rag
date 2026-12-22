@@ -8,6 +8,17 @@ All notable changes to rdkit-rag are listed here. The format follows
 
 ### Added
 
+- Projects that use RDKit can be indexed next to it: `rdkit-rag index RDKIT
+  --with PROJECT` (remembered; `--without NAME` drops one), and
+  `rdkit-rag projects` lists them.
+- `rdkit-rag uses` finds where projects use an RDKit function or a concept,
+  from their imports and calls. Search results and the RDF export show it too.
+- `--project` for `search`, `ask` and `eval`, and 23 questions about four
+  public projects (`eval/project_questions.toml`).
+- The ontology has an `api` field with the RDKit names that give access to a
+  concept, and four more concepts: bond type, formal charge, logging and
+  NumPy conversion.
+
 - An ontology of 229 RDKit concepts, their relations and the code that
   implements them. Hybrid search merges in the code of the concepts a question
   names, and results show the concepts they implement. On 40 blind questions,
@@ -67,6 +78,9 @@ All notable changes to rdkit-rag are listed here. The format follows
 
 ### Fixed
 
+- C++ functions with more than 8 lines of parameters were indexed without their
+  name, among them `applyHuckelToFused`, `O3A::O3A` and overloads of
+  `EmbedMolecule` (12 in RDKit).
 - `UFF::constructForceField` and `MMFF::constructForceField` resolved to an
   unrelated function in `DistGeomUtils.cpp`, so three Python names (such as
   `MMFFOptimizeMolecule`) pointed to the wrong code.

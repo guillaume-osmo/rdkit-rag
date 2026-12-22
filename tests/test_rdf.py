@@ -65,6 +65,7 @@ def _rebuild(graph):
                     label=str(graph.value(node, SKOS.prefLabel)),
                     definition=str(graph.value(node, SKOS.definition)),
                     synonyms=tuple(sorted(map(str, graph.objects(node, SKOS.altLabel)))),
+                    api=tuple(sorted(map(str, graph.objects(node, RR.apiName)))),
                     **fields,
                 )
             )
@@ -73,7 +74,7 @@ def _rebuild(graph):
 
 def _unordered(ontology):
     """RDF has no order, so compare with every list sorted."""
-    names = ("synonyms", "code", *PREDICATES)
+    names = ("synonyms", "code", "api", *PREDICATES)
     return Ontology(
         [
             Concept(

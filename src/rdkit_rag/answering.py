@@ -38,7 +38,9 @@ def citation_for(chunk: Chunk) -> str:
 class Searcher(Protocol):
     """A Retriever, or a client of a running search server."""
 
-    def search(self, query: str, top_k: int, mode: str) -> list[SearchResult]: ...
+    def search(
+        self, query: str, top_k: int, mode: str, project: str | None
+    ) -> list[SearchResult]: ...
 
 
 @dataclass
@@ -53,10 +55,15 @@ class AnswerResult:
 def describe_pair(result: SearchResult) -> list[str]:
     """Lines linking a result to its Python or C++ counterpart: the Python
     names bound to it and, for wrapper code, the implementation it calls. The
-    concepts it implements come first."""
+    concepts it implements come first. For project code, the RDKit functions
+    it uses and their concepts."""
     lines = []
     if result.concepts:
         lines.append(f"Concepts:\n{', '.join(result.concepts)}")
+    if result.uses:
+        lines.append(f"Uses from RDKit:\n{', '.join(result.uses)}")
+    if result.uses_concepts:
+        lines.append(f"For:\n{', '.join(result.uses_concepts)}")
     if result.python_names:
         lines.append(f"Python:\n{', '.join(result.python_names)}")
     if result.calls is not None:
@@ -164,8 +171,9 @@ def answer_question(
     top_k: int = 6,
     max_context_chars: int = MAX_CONTEXT_CHARS,
     mode: str = "hybrid",
+    project: str | None = None,
 ) -> AnswerResult:
-    results = retriever.search(question, top_k=top_k, mode=mode)
+    results = retriever.search(question, top_k=top_k, mode=mode, project=project)
     context, included = select_context(results, max_context_chars)
     answer = ollama_client.ask(question + CITATION_REMINDER, context)
     return AnswerResult(

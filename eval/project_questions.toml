@@ -1,0 +1,223 @@
+# Questions about projects that use RDKit, for measuring `search --project`.
+#
+# Written by a language model that read the projects but not rdkit-rag or its
+# ontology, before search in projects was measured. Nothing was tuned on them.
+# Each searches only its own project. To run them, index RDKit with:
+#   rdchiral      https://github.com/connorcoley/rdchiral   da174b921b92
+#   moses         https://github.com/molecularsets/moses    dd7ed6ab38e2
+#   deepchem      https://github.com/deepchem/deepchem      b2a130edca0b
+#   rdchiral_cpp  https://gitlab.com/ljn917/rdchiral_cpp    3660ade87219
+# then: rdkit-rag eval eval/project_questions.toml
+
+[[question]]
+id = "rdchiral-merge-mirror-products"
+category = "rdchiral"
+project = "rdchiral"
+query = "If applying a template gives both the R and the S product, or both E and Z, where are the two collapsed into one product with no stereo label?"
+relevant = [
+  { file = "rdchiral/rdchiral/clean.py", symbol = "combine_enantiomers_into_racemic" },
+]
+
+[[question]]
+id = "rdchiral-keep-functional-groups-whole"
+category = "rdchiral"
+project = "rdchiral"
+query = "Which code has the list of functional groups (boronic acid, azide, Boc, tosyl, sulfonyl chloride...) that must be kept in one piece when cutting a reaction template out of the reactants?"
+relevant = [
+  { file = "rdchiral/rdchiral/template_extractor.py", symbol = "get_special_groups" },
+]
+
+[[question]]
+id = "rdchiral-ring-alkene-implied-cis"
+category = "rdchiral"
+project = "rdchiral"
+query = "How is a C=C inside a ring with no slashes written in the SMILES recognised as being cis anyway?"
+relevant = [
+  { file = "rdchiral/rdchiral/bonds.py", symbol = "get_atoms_across_double_bonds" },
+]
+
+[[question]]
+id = "rdchiral-loosen-neighbour-atoms"
+category = "rdchiral"
+project = "rdchiral"
+query = "When neighbours of the reaction centre are added to a template, where are they made less specific, e.g. keeping only element, aromaticity and charge, but fixing degree and hydrogen count for end atoms?"
+relevant = [
+  { file = "rdchiral/rdchiral/template_extractor.py", symbol = "convert_atom_to_wildcard" },
+]
+
+[[question]]
+id = "rdchiral-stereocentre-retained-or-inverted"
+category = "rdchiral"
+project = "rdchiral"
+query = "How can I tell whether a mapped stereocentre really has the same handedness in the reactant and in the product, without trusting the raw clockwise/counterclockwise label?"
+relevant = [
+  { file = "rdchiral/rdchiral/template_extractor.py", symbol = "check_tetrahedral_centers_equivalent" },
+  { file = "rdchiral/rdchiral/template_extractor.py", symbol = "get_frag_around_tetrahedral_center" },
+]
+
+[[question]]
+id = "moses-reject-unwanted-molecules"
+category = "moses"
+project = "moses"
+query = "Where is a generated molecule rejected for being charged, having an eight-membered or bigger ring, containing odd elements, or hitting a PAINS alert?"
+relevant = [
+  { file = "moses/moses/metrics/utils.py", symbol = "mol_passes_filters" },
+]
+
+[[question]]
+id = "moses-core-ring-framework"
+category = "moses"
+project = "moses"
+query = "How do I strip the side chains off a compound to get its ring-and-linker core as SMILES, ignoring compounds with fewer than two rings?"
+relevant = [
+  { file = "moses/moses/metrics/utils.py", symbol = "compute_scaffold" },
+  { file = "moses/moses/metrics/utils.py", symbol = "compute_scaffolds" },
+]
+
+[[question]]
+id = "moses-ease-of-synthesis"
+category = "moses"
+project = "moses"
+query = "Which code rates how hard a compound is to make on a 1 to 10 scale, with penalties for spiro centres, bridgeheads, stereocentres and macrocycles?"
+relevant = [
+  { file = "moses/moses/metrics/SA_Score/sascorer.py", symbol = "calculateScore" },
+]
+
+[[question]]
+id = "moses-join-two-building-blocks"
+category = "moses"
+project = "moses"
+query = "Given two building blocks with dummy atoms marking the open ends, where are the dummies removed and a bond made between the pieces?"
+relevant = [
+  { file = "moses/moses/baselines/combinatorial.py", symbol = "CombinatorialGenerator.connect_mols" },
+]
+
+[[question]]
+id = "moses-natural-product-confidence"
+category = "moses"
+project = "moses"
+query = "How much does a compound look like something made by nature, and how sure can we be given how many of its substructures were known to the model?"
+relevant = [
+  { file = "moses/moses/metrics/NP_Score/npscorer.py", symbol = "scoreMolWConfidence" },
+]
+
+[[question]]
+id = "moses-self-similarity-of-set"
+category = "moses"
+project = "moses"
+query = "I want one number saying how varied a generated library is, from comparing all its members' fingerprints with each other"
+relevant = [
+  { file = "moses/moses/metrics/metrics.py", symbol = "internal_diversity" },
+  { file = "moses/moses/metrics/utils.py", symbol = "average_agg_tanimoto" },
+]
+
+[[question]]
+id = "deepchem-drop-near-duplicate-geometries"
+category = "deepchem"
+project = "deepchem"
+query = "Where are near-duplicate 3D geometries of one molecule thrown away, starting from the most stable one and using an RMSD cutoff?"
+relevant = [
+  { file = "deepchem/deepchem/utils/conformers.py", symbol = "ConformerGenerator.prune_conformers" },
+]
+
+[[question]]
+id = "deepchem-structure-as-pixels"
+category = "deepchem"
+project = "deepchem"
+query = "How can I turn a 2D structure into a small pixel grid for a convolutional network, with bonds drawn as lines and atom properties as the pixel values?"
+relevant = [
+  { file = "deepchem/deepchem/feat/molecule_featurizers/smiles_to_image.py", symbol = "SmilesToImage" },
+]
+
+[[question]]
+id = "deepchem-matrices-back-to-molecule"
+category = "deepchem"
+project = "deepchem"
+query = "A generative network outputs a list of atom types and a bond matrix. What rebuilds a real molecule from that and keeps only the largest piece?"
+relevant = [
+  { file = "deepchem/deepchem/feat/molecule_featurizers/molgan_featurizer.py", symbol = "MolGanFeaturizer._defeaturize" },
+  { file = "deepchem/deepchem/feat/molecule_featurizers/molgan_featurizer.py", symbol = "MolGanFeaturizer.defeaturize" },
+]
+
+[[question]]
+id = "deepchem-ligand-flexible-bonds-docking"
+category = "deepchem"
+project = "deepchem"
+query = "When preparing a ligand file for Vina, how does it decide which bonds can turn and write the rigid root and its branches?"
+relevant = [
+  { file = "deepchem/deepchem/utils/pdbqt_utils.py", symbol = "convert_mol_to_pdbqt" },
+  { file = "deepchem/deepchem/utils/pdbqt_utils.py", symbol = "_get_rotatable_bonds" },
+]
+
+[[question]]
+id = "deepchem-atom-correspondence-in-reaction"
+category = "deepchem"
+project = "deepchem"
+query = "For an atom-mapped reaction, where do we work out which starting-material atom becomes which product atom, and which atoms appear on one side only?"
+relevant = [
+  { file = "deepchem/deepchem/feat/molecule_featurizers/dmpnn_featurizer.py", symbol = "map_reac_to_prod" },
+]
+
+[[question]]
+id = "deepchem-substructures-as-words"
+category = "deepchem"
+project = "deepchem"
+query = "How is a molecule written as a sentence whose words are the circular substructure identifiers of each atom, so a word-embedding model can read it?"
+relevant = [
+  { file = "deepchem/deepchem/feat/molecule_featurizers/mol2vec_fingerprint.py", symbol = "_mol2alt_sentence" },
+]
+
+[[question]]
+id = "deepchem-most-diverse-test-set"
+category = "deepchem"
+project = "deepchem"
+query = "I want my test set to be the most chemically diverse compounds of the dataset, picked so that each is as far as possible from those already chosen"
+relevant = [
+  { file = "deepchem/deepchem/splits/splitters.py", symbol = "MaxMinSplitter" },
+  { file = "deepchem/deepchem/splits/splitters.py", symbol = "MaxMinSplitter.split" },
+]
+
+[[question]]
+id = "deepchem-properties-as-population-percentile"
+category = "deepchem"
+project = "deepchem"
+query = "How are raw values such as molecular weight or logP rescaled to 0-1 as the share of a reference population below that value, using fitted distributions?"
+relevant = [
+  { file = "deepchem/deepchem/feat/molecule_featurizers/rdkit_descriptors.py", symbol = "RDKitDescriptors._make_normalised_func_dict" },
+]
+
+[[question]]
+id = "deepchem-delete-one-atom-at-a-time"
+category = "deepchem"
+project = "deepchem"
+query = "To see how much each atom contributes to a prediction, where are all the versions of a molecule graph with a single atom deleted generated?"
+relevant = [
+  { file = "deepchem/deepchem/feat/graph_features.py", symbol = "ConvMolFeaturizer._featurize" },
+]
+
+[[question]]
+id = "rdchiral-cpp-false-stereocentre"
+category = "rdchiral_cpp"
+project = "rdchiral_cpp"
+query = "In the C++ version, where is the @ mark removed from a template atom because two of its substituents are the same, so it cannot be a real stereocentre?"
+relevant = [
+  { file = "rdchiral_cpp/rdchiral/smarts_util.cpp", symbol = "clear_invalid_tetra_stereo" },
+]
+
+[[question]]
+id = "rdchiral-cpp-mirror-image-templates"
+category = "rdchiral_cpp"
+project = "rdchiral_cpp"
+query = "How do two reaction templates that are mirror images of each other end up as the same standard string?"
+relevant = [
+  { file = "rdchiral_cpp/rdchiral/smarts_util.cpp", symbol = "canonicalize_transform2" },
+]
+
+[[question]]
+id = "rdchiral-cpp-refine-atom-labels"
+category = "rdchiral_cpp"
+project = "rdchiral_cpp"
+query = "To put template atoms in a unique order, where is each atom's label repeatedly extended with those of its neighbours on both sides of the reaction until nothing changes?"
+relevant = [
+  { file = "rdchiral_cpp/rdchiral/smarts_util.cpp", symbol = "WL_label" },
+]

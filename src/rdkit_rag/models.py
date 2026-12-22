@@ -20,6 +20,11 @@ class Chunk(BaseModel):
     # Plain-English summary embedded together with the code (see
     # descriptions.py). Never shown as code or used for keyword search.
     description: str | None = None
+    # The project the code belongs to, None for RDKit itself. The file path
+    # then starts with the project's name.
+    project: str | None = None
+    # Project code only: the RDKit names it uses (see usage.py).
+    uses: list[str] = []
 
     @staticmethod
     def make_id(file_path: str, symbol_name: str | None, start_line: int, end_line: int) -> str:

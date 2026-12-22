@@ -17,6 +17,7 @@ from .keyword import is_test_path
 from .linking import DefinitionIndex, is_describing
 from .models import Chunk
 from .ontology import VOCABULARIES, Ontology
+from .usage import UsageIndex
 
 BASE = "https://github.com/rezabagher/rdkit-rag/ontology"
 
@@ -75,6 +76,7 @@ def ontology_to_turtle(ontology: Ontology) -> Iterator[str]:
         ]
         if not c.broader:
             pairs.append(("skos:topConceptOf", "rr:scheme"))
+        pairs += [("rr:apiName", literal(name)) for name in c.api]
         for field, predicate in PREDICATES.items():
             for value in getattr(c, field):
                 if field.endswith("_match"):
@@ -91,9 +93,12 @@ def ontology_to_turtle(ontology: Ontology) -> Iterator[str]:
         yield _location(target)
 
 
-def code_to_turtle(chunks: list[Chunk], definitions: DefinitionIndex) -> Iterator[str]:
+def code_to_turtle(
+    chunks: list[Chunk], definitions: DefinitionIndex, usage: UsageIndex | None = None
+) -> Iterator[str]:
     """Every function and class in the index, the Python names bound to them,
-    and the documentation and tests that mention them."""
+    the documentation and tests that mention them, and the RDKit code and
+    concepts that projects use."""
     targets = [Target(c.file_path, c.symbol_name) for c in chunks]
     is_code = [not is_describing(c) and not is_test_path(c.file_path) for c in chunks]
     code = [t for t, wanted in zip(targets, is_code, strict=True) if wanted]
@@ -127,5 +132,26 @@ def code_to_turtle(chunks: list[Chunk], definitions: DefinitionIndex) -> Iterato
                 ("rr:startLine", str(chunk.start_line)),
                 ("rr:endLine", str(chunk.end_line)),
                 *((predicate, iri) for iri in sorted(map(location_iri, found))),
+            ],
+        )
+
+    for name in sorted({c.project for c in chunks if c.project is not None}):
+        yield _statement(
+            _iri("project", name), [("a", "rr:Project"), ("rdfs:label", literal(name))]
+        )
+    for i in usage.uses if usage else ():
+        project = chunks[i].project
+        assert usage is not None and project is not None
+        used = {targets[t] for t in usage.uses[i].values() if t is not None}
+        # Not stated above if it is a test, or RDKit code in a header.
+        for target in (targets[i], *sorted(used, key=str)):
+            yield _location(target)
+        yield _statement(
+            location_iri(targets[i]),
+            [
+                ("rr:inProject", _iri("project", project)),
+                *(("rr:usesName", literal(name)) for name in usage.names(i)),
+                *(("rr:uses", iri) for iri in sorted(map(location_iri, used))),
+                *(("rr:usesConcept", f"concept:{c.id}") for c in usage.concepts(i)),
             ],
         )

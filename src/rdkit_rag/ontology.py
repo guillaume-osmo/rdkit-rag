@@ -31,6 +31,7 @@ from typing import Any
 
 from .evaluation import Target
 from .keyword import stem
+from .linking import is_header, is_wrapper
 from .models import Chunk
 
 KINDS = ("entity", "representation", "process", "property", "resource")
@@ -67,6 +68,9 @@ FOCUS = 0.5
 COMMON = 0.05
 
 _ID_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+# A name, or the start of several: "fr_*".
+_API_RE = re.compile(r"[A-Za-z_]\w*\*?")
+_NAME_RE = re.compile(r"\b[A-Za-z_]\w*")
 _WORD_RE = re.compile(r"[^\W_]+")
 # Words that carry no meaning in a concept name or question. Much shorter than
 # the keyword index's list: "file" or "set" matters in "mol file".
@@ -95,6 +99,8 @@ class Concept:
     output: tuple[str, ...] = ()
     related: tuple[str, ...] = ()
     code: tuple[Target, ...] = ()
+    # Names in RDKit's Python or C++ API that give access to the concept.
+    api: tuple[str, ...] = ()
     close_match: tuple[str, ...] = ()
     related_match: tuple[str, ...] = ()
 
@@ -195,6 +201,11 @@ class Ontology:
             for name in {n.lower() for n in c.names}:
                 if names.setdefault(name, c.id) != c.id:
                     found.append(f"{c.id}: name {name!r} already belongs to {names[name]}")
+            for name in c.api:
+                if not _API_RE.fullmatch(name):
+                    found.append(f"{c.id}: {name!r} is not an API name")
+            if len(set(c.api)) != len(c.api):
+                found.append(f"{c.id}: api lists a name twice")
             for term in c.close_match + c.related_match:
                 prefix, _, local = term.partition(":")
                 if prefix not in VOCABULARIES or not local:
@@ -232,6 +243,27 @@ class Ontology:
             elif other_id in self.ancestors(c.id) or c.id in self.ancestors(other_id):
                 found.append(f"{c.id}: related {other_id} is already in its hierarchy")
         return found
+
+    @cached_property
+    def _api(self) -> tuple[dict[str, list[Concept]], list[tuple[str, Concept]]]:
+        exact: dict[str, list[Concept]] = defaultdict(list)
+        prefixes = []
+        for concept in self.concepts.values():
+            for name in concept.api:
+                if name.endswith("*"):
+                    prefixes.append((name[:-1], concept))
+                else:
+                    exact[name].append(concept)
+        return dict(exact), prefixes
+
+    def api_concepts(self, name: str) -> list[Concept]:
+        """The concepts a name of RDKit's API gives access to."""
+        exact, prefixes = self._api
+        return exact.get(name) or [c for prefix, c in prefixes if name.startswith(prefix)]
+
+    def with_narrower(self, concept_id: str) -> set[str]:
+        """The concept and all more specific ones, at any distance."""
+        return {concept_id} | closure(self.narrower, concept_id)
 
     # --- recognizing concepts in a question ---------------------------------
 
@@ -356,6 +388,26 @@ class ConceptIndex:
             for c in self.ontology.concepts.values()
             for target in c.code
             if not self.chunks_of(target)
+        ]
+
+    def missing_api(self) -> list[tuple[str, str]]:
+        """API names that RDKit's Python code, bindings and headers don't contain."""
+        offered: set[str] = set()
+        for chunk in self._chunks:
+            if chunk.project is None and (
+                chunk.file_path.startswith("rdkit/")
+                or is_wrapper(chunk.file_path)
+                or is_header(chunk)
+            ):
+                offered.update(_NAME_RE.findall(chunk.content))
+        return [
+            (c.id, name)
+            for c in self.ontology.concepts.values()
+            for name in c.api
+            if name not in offered
+            # Lipinski.py builds NumAromaticRings from CalcNumAromaticRings.
+            and f"Calc{name}" not in offered
+            and not (name.endswith("*") and any(o.startswith(name[:-1]) for o in offered))
         ]
 
 

@@ -280,3 +280,10 @@ def test_rst_indented_overlined_title():
 
     chunks = chunk_rst("=========\n  Title  \n=========\n\ntext\n")
     assert chunks[0]["symbol_name"] == "Title"
+
+
+def test_cpp_function_with_a_long_parameter_list():
+    """RDKit's applyHuckelToFused takes more than 8 lines of parameters."""
+    params = ",\n".join(f"    const std::vector<int> &param{i}" for i in range(20))
+    source = f"void applyHuckelToFused(\n{params}) {{\n  work();\n}}\n"
+    assert [c["symbol_name"] for c in chunk_cpp(source)] == ["applyHuckelToFused"]

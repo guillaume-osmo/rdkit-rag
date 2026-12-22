@@ -444,7 +444,7 @@ pass its path: `rdkit-rag eval my_questions.toml`.
 
 ### 6. The ontology
 
-`src/rdkit_rag/data/ontology.toml` describes 229 cheminformatics concepts:
+`src/rdkit_rag/data/ontology.toml` describes 233 cheminformatics concepts:
 what they are called, how they relate, and which RDKit code implements them.
 
 ```toml
@@ -458,6 +458,7 @@ broader = ["parsing"]
 input = ["smiles"]
 output = ["molecule"]
 code = ["Code/GraphMol/SmilesParse/SmilesParse.cpp", ...]
+api = ["MolFromSmiles", "SmilesToMol", ...]
 ```
 
 A concept is an entity, a representation, a process, a property or a resource.
@@ -473,13 +474,76 @@ rdkit-rag ontology export rdkit.ttl --code  # with functions, Python names, docs
 ```
 
 `check` reports unknown references, cycles, duplicate names, relations between
-the wrong kinds of concept, and code that is no longer in the index. With
+the wrong kinds of concept, and code and API names that are no longer in the
+index. With
 `--code` the export also has every indexed function, the Python names bound to
 it, and the documentation and tests that mention it, about 100,000 statements
 for RDKit. Load it in Protégé or a triple store, or query it with SPARQL.
 
+`api` lists the names people call to use a concept, which often differ from the
+code that implements it (`ETKDGv3`, `Chem.Mol`). They connect
+[your projects](#7-projects-that-use-rdkit) to the concepts.
+
 `RDKIT_RAG_ONTOLOGY=off` turns the ontology off in search. It is specific to
 RDKit and has no effect on other codebases.
+
+### 7. Projects that use RDKit
+
+Index your own projects next to RDKit, to search them and to see where they use
+which part of RDKit:
+
+```bash
+rdkit-rag index /path/to/rdkit --with /path/to/deepchem --with mine=/path/to/project
+rdkit-rag index /path/to/rdkit                   # later: updates RDKit and the projects
+rdkit-rag index /path/to/rdkit --without mine    # drops a project from the index
+rdkit-rag projects                               # what is indexed
+```
+
+RDKit's own chunks and paths don't change; files of a project are listed as
+`mine/src/tool.py`. Adding five projects (10,211 chunks) didn't make answers
+about RDKit worse on any of the three question sets.
+
+**Where is it used?** `uses` takes an RDKit function or a concept:
+
+```bash
+rdkit-rag uses GetMorganFingerprintAsBitVect
+rdkit-rag uses kekulization
+rdkit-rag uses "conformer generation" --project mine
+```
+
+```text
+Concept: Kekulization
+
+deepchem
+  deepchem/deepchem/feat/molecule_featurizers/molgan_featurizer.py:122-175  MolGanFeaturizer._featurize
+      rdkit.Chem.Kekulize
+```
+
+This is read from the code, not guessed by similarity: Python names are followed
+through the file's imports, and C++ calls are matched by name in files that
+include RDKit headers. Not found are methods of RDKit objects
+(`mol.GetNumAtoms()`), `import *`, and RDKit modules that a project re-exports.
+A concept includes its more specific ones. Over 196
+local projects, the ontology knows a concept for 95% of the (project, RDKit name)
+pairs; the names were chosen from the same projects, so expect less on others.
+
+**Search and ask.** `search`, `ask` and `eval` take `--project NAME`,
+`--project any` (all projects, not RDKit) or `--project rdkit`. Use it when the
+question is about a project: RDKit is much larger and otherwise fills the
+results. On 23 questions about four public projects, written by an AI model that
+hadn't seen rdkit-rag (`eval/project_questions.toml`), hybrid search:
+
+| searched in          | R@1  | R@5  | R@10 | MRR  |
+|----------------------|------|------|------|------|
+| everything (default) | 0.00 | 0.13 | 0.17 | 0.04 |
+| `--project any`      | 0.13 | 0.30 | 0.43 | 0.21 |
+| the right project    | 0.30 | 0.35 | 0.65 | 0.36 |
+
+Project code has no shipped descriptions. `rdkit-rag describe` writes them with
+your local Ollama model; how much that helps projects has not been measured.
+
+`rdkit-rag ontology export --code` includes the projects (`rr:uses`,
+`rr:usesConcept`), so SPARQL can ask which concepts two projects share.
 
 ## Running tests
 
@@ -524,8 +588,8 @@ is required to run the suite.
 - An edit near the top of a file shifts the line numbers of the chunks below
   it, and line numbers are part of the embedded text, so those chunks are
   re-embedded too. Updates stay per-file, never whole-repository.
-- Designed for a single local repository, not for scaling to many
-  repositories or many concurrent users.
+- Designed for RDKit and a handful of projects on one machine, not for
+  hundreds of repositories or many concurrent users.
 
 See [ROADMAP.md](ROADMAP.md) for planned work.
 

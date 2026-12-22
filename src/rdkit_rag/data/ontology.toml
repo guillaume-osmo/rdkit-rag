@@ -16,6 +16,9 @@
 # related           associated concept; symmetric, so written on one side only
 # code              where it is implemented: "file" or "file#symbol". These are
 #                   entry points, not every helper.
+# api               names in RDKit's Python or C++ API that give access to it,
+#                   used to find the concepts of code that calls RDKit;
+#                   "fr_*" stands for all names that start with fr_
 # close_match       the same idea in a public ontology (CHEMINF, EDAM)
 # related_match     an associated idea there, e.g. the quality a process finds
 #
@@ -32,6 +35,7 @@ label = "Molecule"
 synonyms = ["compound", "chemical structure", "molecular graph"]
 definition = "A set of atoms connected by bonds, handled as a graph with atoms as nodes and bonds as edges."
 code = ["Code/GraphMol/ROMol.cpp"]
+api = ["Mol", "PropertyPickleOptions", "ROMol"]
 close_match = ["CHEMINF:000400"]
 
 [[concept]]
@@ -41,6 +45,7 @@ label = "Atom"
 definition = "A node of a molecular graph, with element, charge, isotope, hydrogens and chirality."
 part_of = ["molecule"]
 code = ["Code/GraphMol/Atom.cpp"]
+api = ["Atom"]
 
 [[concept]]
 id = "bond"
@@ -50,6 +55,7 @@ synonyms = ["chemical bond"]
 definition = "An edge of a molecular graph, with an order, direction and stereochemistry."
 part_of = ["molecule"]
 code = ["Code/GraphMol/Bond.cpp"]
+api = ["Bond"]
 close_match = ["CHEMINF:000063"]
 
 [[concept]]
@@ -104,6 +110,7 @@ synonyms = ["functional group hierarchy"]
 definition = "A group of atoms with characteristic reactivity, such as a carboxylic acid or an amine."
 broader = ["fragment"]
 code = ["Code/GraphMol/FilterCatalog/FunctionalGroupHierarchy.cpp", "rdkit/Chem/FunctionalGroups.py", "Contrib/IFG/ifg.py#identify_functional_groups"]
+api = ["fr_*"]
 related_match = ["CHEMINF:000068"]
 
 [[concept]]
@@ -122,6 +129,7 @@ synonyms = ["conformation", "3d structure", "3d geometry"]
 definition = "One set of 3D (or 2D) coordinates for the atoms of a molecule."
 part_of = ["molecule"]
 code = ["Code/GraphMol/Conformer.cpp"]
+api = ["Conformer"]
 related_match = ["CHEMINF:000178"]
 
 [[concept]]
@@ -130,6 +138,7 @@ kind = "entity"
 label = "Stereocenter"
 synonyms = ["chiral center", "chiral centre", "stereogenic center", "asymmetric atom", "chirality"]
 definition = "An atom whose substituents can be arranged in two or more non-equivalent ways."
+api = ["ChiralType", "FindMolChiralCenters", "CHI_UNSPECIFIED"]
 broader = ["atom"]
 
 [[concept]]
@@ -140,6 +149,7 @@ synonyms = ["cis trans", "e z isomer", "double bond geometry"]
 definition = "The cis/trans (E/Z) arrangement of the substituents of a double bond."
 broader = ["bond"]
 code = ["Code/GraphMol/Chirality.cpp#setDoubleBondNeighborDirections", "Code/GraphMol/Chirality.cpp#setBondStereoFromDirections"]
+api = ["BondStereo", "BondDir"]
 related_match = ["CHEMINF:000080"]
 
 [[concept]]
@@ -236,6 +246,7 @@ synonyms = ["chemical feature", "hydrogen bond donor acceptor feature", "feature
 definition = "A group of atoms with a role in binding, such as a hydrogen-bond donor or a hydrophobe."
 part_of = ["molecule"]
 code = ["Code/GraphMol/MolChemicalFeatures/MolChemicalFeatureFactory.cpp"]
+api = ["BuildFeatureFactory"]
 
 [[concept]]
 id = "pharmacophore"
@@ -332,6 +343,7 @@ label = "InChI"
 synonyms = ["inchikey", "international chemical identifier", "inchi key"]
 definition = "The IUPAC International Chemical Identifier, and its hashed form, the InChIKey."
 code = ["External/INCHI-API/inchi.cpp"]
+api = ["MolToInchi", "MolToInchiKey", "MolFromInchi", "InchiToInchiKey"]
 close_match = ["CHEMINF:000113", "EDAM:format_1197"]
 
 [[concept]]
@@ -483,6 +495,7 @@ label = "Reaction file format"
 synonyms = ["rxn file", "rxn block", "reaction smarts", "reaction smiles", "rdf reaction"]
 definition = "Text formats for reactions: reaction SMILES/SMARTS and MDL RXN files."
 code = ["Code/GraphMol/ChemReactions/DaylightParser.cpp", "Code/GraphMol/ChemReactions/MDLParser.cpp", "Code/GraphMol/ChemReactions/ReactionWriter.cpp"]
+api = ["ReactionFromSmarts", "ReactionToSmarts", "ReactionToSmiles", "RemoveMappingNumbersFromReactions", "RxnSmartsToChemicalReaction", "ChemicalReactionToRxnSmarts"]
 
 [[concept]]
 id = "bit-vector"
@@ -491,6 +504,7 @@ label = "Bit vector"
 synonyms = ["bitvect", "bit string", "binary fingerprint"]
 definition = "A fixed-length list of bits, stored densely or sparsely."
 code = ["Code/DataStructs/ExplicitBitVect.cpp", "Code/DataStructs/SparseBitVect.cpp"]
+api = ["ExplicitBitVect", "SparseBitVect", "CreateFromBitString"]
 
 [[concept]]
 id = "count-vector"
@@ -540,6 +554,7 @@ label = "3D grid"
 synonyms = ["uniform grid", "voxel grid", "cube file"]
 definition = "Values on a regular 3D lattice."
 code = ["Code/Geometry/UniformGrid3D.cpp", "Code/Geometry/UniformRealValueGrid3D.cpp", "Code/Geometry/GridUtils.cpp"]
+api = ["ComputeMolVolume", "UniformGrid3D"]
 
 [[concept]]
 id = "reduced-graph"
@@ -548,6 +563,7 @@ label = "Extended reduced graph"
 synonyms = ["reduced graph", "erg"]
 definition = "A simplified molecular graph in which groups of atoms are replaced by pharmacophore-type nodes."
 code = ["Code/GraphMol/ReducedGraphs/ReducedGraphs.cpp"]
+api = ["GenerateErGFingerprintForReducedGraph"]
 
 # --- resources --------------------------------------------------------------
 
@@ -558,6 +574,7 @@ label = "Periodic table"
 synonyms = ["element data", "atomic weight", "covalent radius", "van der waals radius", "isotope mass", "atomic number"]
 definition = "Weights, radii, valences and isotopes of the elements."
 code = ["Code/GraphMol/PeriodicTable.cpp", "Code/GraphMol/atomic_data.cpp"]
+api = ["GetPeriodicTable"]
 
 [[concept]]
 id = "structural-alerts"
@@ -620,6 +637,7 @@ broader = ["parsing"]
 input = ["smiles"]
 output = ["molecule"]
 code = ["Code/GraphMol/SmilesParse/SmilesParse.cpp", "Code/GraphMol/SmilesParse/SmilesParseOps.cpp"]
+api = ["SmilesParserParams", "MolFromSmiles", "SmilesToMol"]
 
 [[concept]]
 id = "smarts-parsing"
@@ -631,6 +649,7 @@ broader = ["parsing"]
 input = ["smarts"]
 output = ["query-feature"]
 code = ["Code/GraphMol/SmilesParse/SmilesParse.cpp#MolFromSmarts"]
+api = ["MolFromSmarts", "SmartsToMol"]
 
 [[concept]]
 id = "molfile-parsing"
@@ -653,6 +672,7 @@ broader = ["parsing"]
 input = ["sdf"]
 output = ["molecule"]
 code = ["Code/GraphMol/FileParsers/SDMolSupplier.cpp", "Code/GraphMol/FileParsers/ForwardSDMolSupplier.cpp", "Code/GraphMol/FileParsers/SmilesMolSupplier.cpp"]
+api = ["SDMolSupplier", "SmilesMolSupplier", "ForwardSDMolSupplier"]
 
 [[concept]]
 id = "multithreaded-reading"
@@ -669,6 +689,7 @@ kind = "process"
 label = "Writing molecules"
 synonyms = ["export structure", "save molecule", "write file"]
 definition = "Turning a molecule into text or a file."
+api = ["PDBWriter", "SmilesWriter"]
 input = ["molecule"]
 
 [[concept]]
@@ -682,6 +703,7 @@ requires = ["canonicalization"]
 input = ["molecule"]
 output = ["smiles"]
 code = ["Code/GraphMol/SmilesParse/SmilesWrite.cpp#MolToSmiles"]
+api = ["MolFragmentToSmiles", "CanonSmiles", "MolToRandomSmilesVect", "MolToSmiles", "SmilesWriteParams", "GetAtomSmiles", "GetBondSmiles"]
 related_match = ["CHEMINF:000007"]
 
 [[concept]]
@@ -693,6 +715,7 @@ definition = "Writing a query molecule as a SMARTS string."
 broader = ["writing"]
 output = ["smarts"]
 code = ["Code/GraphMol/SmilesParse/SmartsWrite.cpp#MolToSmarts"]
+api = ["MolToSmarts", "MolFragmentToSmarts", "GetAtomSmarts", "GetBondSmarts"]
 
 [[concept]]
 id = "molfile-writing"
@@ -713,6 +736,7 @@ definition = "Writing molecules and their properties to an SD file."
 broader = ["writing"]
 output = ["sdf"]
 code = ["Code/GraphMol/FileParsers/SDWriter.cpp"]
+api = ["SDWriter"]
 
 [[concept]]
 id = "database-loading"
@@ -729,6 +753,7 @@ label = "Molecules in data frames"
 synonyms = ["pandas", "dataframe", "data frame", "spreadsheet", "excel"]
 definition = "Showing, loading and saving molecules in pandas data frames."
 code = ["rdkit/Chem/PandasTools.py"]
+api = ["LoadSDF", "AddMoleculeColumnToFrame"]
 
 [[concept]]
 id = "javascript-support"
@@ -747,6 +772,7 @@ definition = "The standard checks and clean-up after a molecule is built: valenc
 input = ["molecule"]
 output = ["molecule"]
 code = ["Code/GraphMol/MolOps.cpp#sanitizeMol", "Code/GraphMol/MolOps.cpp#detectChemistryProblems", "Code/GraphMol/MolOps.cpp#cleanUp"]
+api = ["SanitizeFlags", "KekulizeException", "SANITIZE_*"]
 
 [[concept]]
 id = "valence-model"
@@ -757,6 +783,7 @@ definition = "Computing explicit and implicit valence and checking them against 
 part_of = ["sanitization"]
 requires = ["periodic-table"]
 code = ["Code/GraphMol/Atom.cpp#calculateExplicitValence", "Code/GraphMol/Atom.cpp#calculateImplicitValence", "Code/GraphMol/Atom.cpp#Atom::hasValenceViolation"]
+api = ["ValenceType", "AtomValenceException"]
 related_match = ["CHEMINF:000098"]
 
 [[concept]]
@@ -768,6 +795,7 @@ definition = "Replacing aromatic bonds by alternating single and double bonds."
 part_of = ["sanitization"]
 requires = ["ring-perception"]
 code = ["Code/GraphMol/Kekulize.cpp#Kekulize", "Code/GraphMol/Kekulize.cpp#KekulizeFragment"]
+api = ["Kekulize"]
 
 [[concept]]
 id = "ring-perception"
@@ -779,6 +807,7 @@ part_of = ["sanitization"]
 input = ["molecule"]
 output = ["ring"]
 code = ["Code/GraphMol/FindRings.cpp#findSSSR", "Code/GraphMol/FindRings.cpp#symmetrizeSSSR", "Code/GraphMol/FindRings.cpp#fastFindRings"]
+api = ["RingInfo"]
 related_match = ["CHEMINF:000522"]
 
 [[concept]]
@@ -801,6 +830,7 @@ definition = "Assigning sp, sp2, sp3 and other hybridization states to atoms."
 part_of = ["sanitization"]
 requires = ["conjugation-detection"]
 code = ["Code/GraphMol/ConjugHybrid.cpp#setHybridization"]
+api = ["HybridizationType"]
 related_match = ["CHEMINF:000091"]
 
 [[concept]]
@@ -862,6 +892,7 @@ label = "Editing molecules"
 synonyms = ["edit molecule", "add atom", "remove atom", "delete bond", "batch edit", "modify molecule"]
 definition = "Adding, removing and replacing atoms and bonds."
 code = ["Code/GraphMol/RWMol.cpp"]
+api = ["RWMol", "EditableMol"]
 
 [[concept]]
 id = "bond-perception"
@@ -892,6 +923,7 @@ synonyms = ["assign stereochemistry", "find stereocenters", "find chiral centers
 definition = "Finding stereocenters and stereo bonds and cleaning up invalid ones."
 output = ["stereocenter", "double-bond-stereo"]
 code = ["Code/GraphMol/Chirality.cpp#assignStereochemistry", "Code/GraphMol/FindStereo.cpp#findPotentialStereo", "rdkit/Chem/__init__.py#FindMolChiralCenters"]
+api = ["AssignStereochemistry", "RemoveStereochemistry", "AssignChiralTypesFromBondDirs", "FindPotentialStereo"]
 
 [[concept]]
 id = "cip-labeling"
@@ -951,6 +983,7 @@ definition = "Bringing molecules from different sources into one consistent form
 input = ["molecule"]
 output = ["molecule"]
 code = ["Code/GraphMol/MolStandardize/MolStandardize.cpp", "Code/GraphMol/MolStandardize/Pipeline.cpp"]
+api = ["Cleanup", "CleanupParameters"]
 close_match = ["CHEMINF:000427"]
 
 [[concept]]
@@ -961,6 +994,7 @@ synonyms = ["neutralize", "uncharge", "remove charges", "neutralise"]
 definition = "Adding or removing protons to make a molecule neutral."
 broader = ["standardization"]
 code = ["Code/GraphMol/MolStandardize/Charge.cpp#Uncharger::unchargeInPlace", "Code/GraphMol/MolStandardize/Charge.cpp#Uncharger::uncharge"]
+api = ["Uncharger"]
 
 [[concept]]
 id = "reionization"
@@ -999,6 +1033,7 @@ definition = "Keeping only the largest component of a mixture."
 broader = ["standardization"]
 input = ["fragment"]
 code = ["Code/GraphMol/MolStandardize/Fragment.cpp#LargestFragmentChooser::chooseInPlace"]
+api = ["LargestFragmentChooser"]
 
 [[concept]]
 id = "metal-disconnection"
@@ -1046,6 +1081,7 @@ synonyms = ["substructure match", "substructure", "contains fragment", "pattern 
 definition = "Finding where a query pattern occurs in a molecule."
 input = ["molecule", "query-feature"]
 code = ["Code/GraphMol/Substruct/SubstructMatch.cpp#SubstructMatch"]
+api = ["SubstructMatchParameters"]
 related_match = ["CHEMINF:000197"]
 
 [[concept]]
@@ -1057,6 +1093,7 @@ definition = "Searching a large in-memory set of molecules for a substructure, w
 broader = ["substructure-search"]
 requires = ["pattern-fingerprint"]
 code = ["Code/GraphMol/SubstructLibrary/SubstructLibrary.cpp"]
+api = ["SubstructLibrary", "PatternHolder", "MolHolder"]
 
 [[concept]]
 id = "tautomer-search"
@@ -1095,6 +1132,7 @@ synonyms = ["mcs", "largest common substructure", "common core", "maximum common
 definition = "Finding the largest substructure shared by a set of molecules."
 related = ["substructure-search"]
 code = ["Code/GraphMol/FMCS/FMCS.cpp#findMCS", "Code/GraphMol/FMCS/MaximumCommonSubgraph.cpp"]
+api = ["FindMCS", "MCSParameters", "CompareAny", "CompareElements"]
 
 [[concept]]
 id = "mces"
@@ -1104,6 +1142,7 @@ synonyms = ["mces", "rascal", "johnson similarity"]
 definition = "Finding the largest set of common bonds of two molecules with the RASCAL algorithm; it may be disconnected."
 broader = ["mcs"]
 code = ["Code/GraphMol/RascalMCES/RascalMCES.cpp"]
+api = ["RascalOptions", "FindMCES"]
 
 [[concept]]
 id = "synthon-search"
@@ -1122,6 +1161,7 @@ synonyms = ["filter compounds", "flag undesirable compounds", "filter catalog"]
 definition = "Checking molecules against catalogs of unwanted substructures."
 requires = ["structural-alerts", "substructure-search"]
 code = ["Code/GraphMol/FilterCatalog/FilterCatalog.cpp#FilterCatalog::getFirstMatch"]
+api = ["FilterCatalogParams", "FilterCatalog"]
 
 [[concept]]
 id = "shortest-path"
@@ -1147,6 +1187,7 @@ synonyms = ["enumerate resonance structures", "resonance supplier"]
 definition = "Generating the resonance structures of a molecule."
 output = ["resonance-structure"]
 code = ["Code/GraphMol/Resonance.cpp"]
+api = ["ResonanceMolSupplier", "UNCONSTRAINED_CATIONS", "UNCONSTRAINED_ANIONS", "ALLOW_CHARGE_SEPARATION", "KEKULE_ALL", "ALLOW_INCOMPLETE_OCTETS"]
 
 # --- fragmentation, transformation, enumeration -----------------------------
 
@@ -1167,6 +1208,7 @@ synonyms = ["brics", "retrosynthetic fragmentation", "retrosynthetically interes
 definition = "Breaking molecules at bonds that common reactions could form, and recombining the pieces."
 broader = ["fragmentation"]
 code = ["rdkit/Chem/BRICS.py#BRICSDecompose", "Code/GraphMol/ChemTransforms/MolFragmenter.cpp#fragmentOnBRICSBonds"]
+api = ["BRICSDecompose", "BRICSBuild", "BreakBRICSBonds", "FindBRICSBonds"]
 
 [[concept]]
 id = "recap"
@@ -1194,6 +1236,7 @@ synonyms = ["murcko decomposition", "get scaffold", "generic scaffold"]
 definition = "Removing side chains to leave the Bemis-Murcko scaffold."
 output = ["scaffold"]
 code = ["Code/GraphMol/ChemTransforms/ChemTransforms.cpp#MurckoDecompose", "rdkit/Chem/Scaffolds/MurckoScaffold.py#GetScaffoldForMol"]
+api = ["GetScaffoldForMol", "MurckoScaffoldSmiles", "MurckoScaffoldSmilesFromSmiles", "MakeScaffoldGeneric"]
 
 [[concept]]
 id = "scaffold-network"
@@ -1268,6 +1311,7 @@ input = ["chemical-reaction", "molecule"]
 output = ["molecule"]
 requires = ["substructure-search"]
 code = ["Code/GraphMol/ChemReactions/ReactionRunner.cpp#run_Reactants"]
+api = ["RunReactants"]
 
 [[concept]]
 id = "reaction-sanitization"
@@ -1331,6 +1375,7 @@ definition = "Generating 3D coordinates with distance geometry and torsion prefe
 output = ["conformer"]
 requires = ["torsion-preferences", "bounds-smoothing", "geometry-optimization"]
 code = ["Code/GraphMol/DistGeomHelpers/Embedder.cpp#EmbedMultipleConfs"]
+api = ["EmbedMolecule", "EmbedMultipleConfs", "ETDG", "ETKDG", "ETKDGv2", "ETKDGv3", "srETKDGv3", "KDG", "EmbedParameters", "EmbedFailureCauses"]
 
 [[concept]]
 id = "bounds-smoothing"
@@ -1342,6 +1387,7 @@ part_of = ["conformer-generation"]
 input = ["bounds-matrix"]
 output = ["bounds-matrix"]
 code = ["Code/DistGeom/TriangleSmooth.cpp#triangleSmoothBounds"]
+api = ["GetMoleculeBoundsMatrix", "DoTriangleSmoothing"]
 
 [[concept]]
 id = "constrained-embedding"
@@ -1369,6 +1415,7 @@ synonyms = ["universal force field"]
 definition = "The Universal Force Field, with parameters for the whole periodic table."
 broader = ["force-field"]
 code = ["Code/GraphMol/ForceFieldHelpers/UFF/Builder.cpp#constructForceField", "Code/GraphMol/ForceFieldHelpers/UFF/AtomTyper.cpp"]
+api = ["UFFGetMoleculeForceField", "UFFHasAllMoleculeParams", "UFFOptimizeMolecule", "UFFOptimizeMoleculeConfs"]
 
 [[concept]]
 id = "mmff"
@@ -1378,6 +1425,7 @@ synonyms = ["mmff", "merck molecular force field", "mmff94s"]
 definition = "The Merck Molecular Force Field for organic and drug-like molecules."
 broader = ["force-field"]
 code = ["Code/GraphMol/ForceFieldHelpers/MMFF/Builder.cpp#constructForceField", "Code/GraphMol/ForceFieldHelpers/MMFF/AtomTyper.cpp"]
+api = ["MMFFGetMoleculeProperties", "MMFFGetMoleculeForceField", "MMFFHasAllMoleculeParams", "MMFFOptimizeMolecule", "MMFFOptimizeMoleculeConfs"]
 
 [[concept]]
 id = "geometry-constraint"
@@ -1396,6 +1444,7 @@ synonyms = ["energy minimization", "minimize energy", "optimize geometry", "bfgs
 definition = "Moving atoms to a minimum of the force field energy."
 requires = ["force-field"]
 code = ["Code/ForceField/ForceField.cpp#ForceField::minimize", "Code/Numerics/Optimizer/BFGSOpt.h"]
+api = ["MMFFOptimizeMolecule", "MMFFOptimizeMoleculeConfs", "UFFOptimizeMolecule", "UFFOptimizeMoleculeConfs"]
 
 [[concept]]
 id = "alignment"
@@ -1442,6 +1491,7 @@ synonyms = ["bond length", "bond angle", "dihedral angle", "torsion angle", "set
 definition = "Reading or changing bond lengths, angles and dihedral angles of a conformer."
 input = ["conformer"]
 code = ["Code/GraphMol/MolTransforms/MolTransforms.cpp"]
+api = ["Point3D", "GetDihedralDeg", "GetAngleDeg", "GetBondLength"]
 
 [[concept]]
 id = "canonical-orientation"
@@ -1499,6 +1549,7 @@ label = "2D coordinate generation"
 synonyms = ["2d coordinates", "2d layout", "depiction coordinates", "structure diagram layout"]
 definition = "Placing atoms in the plane for a clear structure diagram."
 code = ["Code/GraphMol/Depictor/RDDepictor.cpp#compute2DCoords", "Code/GraphMol/Depictor/EmbeddedFrag.cpp", "External/CoordGen/CoordGen.h"]
+api = ["Compute2DCoords", "compute2DCoords"]
 
 [[concept]]
 id = "template-depiction"
@@ -1517,6 +1568,7 @@ synonyms = ["draw molecule", "molecule image", "2d drawing", "picture of molecul
 definition = "Drawing a molecule as SVG, PNG or on a canvas."
 requires = ["coordinate-generation-2d", "bond-wedging"]
 code = ["Code/GraphMol/MolDraw2D/MolDraw2D.cpp#MolDraw2D::drawMolecule", "Code/GraphMol/MolDraw2D/DrawMol.cpp", "Code/GraphMol/MolDraw2D/MolDraw2DUtils.cpp"]
+api = ["MolToImage", "MolDraw2DSVG", "MolDraw2DCairo", "MolToFile", "MolDrawOptions", "DrawingOptions"]
 related_match = ["EDAM:data_1712"]
 
 [[concept]]
@@ -1527,6 +1579,7 @@ synonyms = ["grid of molecules", "molecule grid image", "draw many molecules"]
 definition = "Drawing several molecules side by side in one image."
 broader = ["depiction"]
 code = ["rdkit/Chem/Draw/__init__.py#MolsToGridImage", "Code/GraphMol/MolDraw2D/MolDraw2D.cpp#MolDraw2D::drawMolecules"]
+api = ["MolsToGridImage", "MolsToImage"]
 
 [[concept]]
 id = "similarity-maps"
@@ -1556,6 +1609,7 @@ definition = "Drawing a reaction with its reactants, agents and products."
 broader = ["depiction"]
 input = ["chemical-reaction"]
 code = ["Code/GraphMol/MolDraw2D/MolDraw2D.cpp#MolDraw2D::drawReaction", "Code/GraphMol/ChemReactions/ReactionDepict.cpp"]
+api = ["ReactionToImage"]
 
 [[concept]]
 id = "notebook-rendering"
@@ -1575,6 +1629,7 @@ label = "Molecular fingerprint"
 synonyms = ["fingerprint", "structural fingerprint", "chemical fingerprint"]
 definition = "A vector of bits or counts that encodes the structural features of a molecule."
 code = ["Code/GraphMol/Fingerprints/FingerprintGenerator.cpp"]
+api = ["FingerprintMol", "AdditionalOutput"]
 
 [[concept]]
 id = "morgan-fingerprint"
@@ -1584,6 +1639,7 @@ synonyms = ["circular fingerprint", "ecfp", "fcfp", "extended connectivity finge
 definition = "A fingerprint of the circular environments around each atom, equivalent to ECFP."
 broader = ["fingerprint"]
 code = ["Code/GraphMol/Fingerprints/MorganGenerator.cpp"]
+api = ["GetMorganFingerprint", "GetMorganFingerprintAsBitVect", "GetHashedMorganFingerprint", "GetMorganGenerator", "GetConnectivityInvariants", "GetFeatureInvariants", "GetMorganFeatureAtomInvGen"]
 
 [[concept]]
 id = "rdkit-fingerprint"
@@ -1594,6 +1650,7 @@ definition = "A fingerprint that hashes all bond paths or subgraphs up to a leng
 broader = ["fingerprint"]
 requires = ["subgraph-enumeration"]
 code = ["Code/GraphMol/Fingerprints/RDKitFPGenerator.cpp", "Code/GraphMol/Fingerprints/Fingerprints.cpp#RDKFingerprintMol"]
+api = ["RDKFingerprint", "GetRDKitFPGenerator", "RDKFingerprintMol"]
 
 [[concept]]
 id = "layered-fingerprint"
@@ -1620,6 +1677,7 @@ synonyms = ["maccs", "166 keys", "structural keys", "mdl keys"]
 definition = "The 166 public MDL structural keys."
 broader = ["fingerprint"]
 code = ["Code/GraphMol/Fingerprints/MACCS.cpp"]
+api = ["GenMACCSKeys", "GetMACCSKeysFingerprint"]
 
 [[concept]]
 id = "atom-pair-fingerprint"
@@ -1630,6 +1688,7 @@ definition = "A fingerprint of pairs of typed atoms and the distance between the
 broader = ["fingerprint"]
 requires = ["shortest-path"]
 code = ["Code/GraphMol/Fingerprints/AtomPairGenerator.cpp", "Code/GraphMol/Fingerprints/AtomPairs.cpp#getAtomPairFingerprint"]
+api = ["GetHashedAtomPairFingerprint", "GetHashedAtomPairFingerprintAsBitVect", "GetAtomPairFingerprint", "GetAtomPairGenerator"]
 
 [[concept]]
 id = "torsion-fingerprint"
@@ -1639,6 +1698,7 @@ synonyms = ["topological torsion", "topological torsions"]
 definition = "A fingerprint of chains of four bonded, typed atoms."
 broader = ["fingerprint"]
 code = ["Code/GraphMol/Fingerprints/TopologicalTorsionGenerator.cpp"]
+api = ["GetHashedTopologicalTorsionFingerprint", "GetHashedTopologicalTorsionFingerprintAsBitVect", "GetTopologicalTorsionFingerprint", "GetTopologicalTorsionGenerator"]
 
 [[concept]]
 id = "mhfp"
@@ -1648,6 +1708,7 @@ synonyms = ["mhfp", "minhash", "secfp", "locality sensitive hashing"]
 definition = "A MinHash fingerprint of circular substructures, for searches in very large sets."
 broader = ["fingerprint"]
 code = ["Code/GraphMol/Fingerprints/MHFP.cpp"]
+api = ["MHFPEncoder"]
 
 [[concept]]
 id = "avalon-fingerprint"
@@ -1692,6 +1753,7 @@ label = "Torsion fingerprint deviation"
 synonyms = ["tfd", "compare conformers by torsion"]
 definition = "A measure of how different two conformers are, based on their torsion angles."
 code = ["rdkit/Chem/TorsionFingerprints.py"]
+api = ["GetTFDBetweenMolecules", "GetTFDBetweenConformers", "GetTFDMatrix"]
 
 # --- similarity, clustering, selection, statistics --------------------------
 
@@ -1703,6 +1765,7 @@ synonyms = ["tanimoto", "dice similarity", "tversky", "similarity coefficient", 
 definition = "A number for how alike two fingerprints are, such as the Tanimoto or Dice coefficient."
 requires = ["fingerprint"]
 code = ["Code/DataStructs/BitOps.cpp#TanimotoSimilarity", "Code/DataStructs/BitOps.cpp"]
+api = ["BulkTanimotoSimilarity", "TanimotoSimilarity", "DiceSimilarity", "BulkDiceSimilarity", "FingerprintSimilarity"]
 close_match = ["EDAM:data_1498"]
 
 [[concept]]
@@ -1740,6 +1803,7 @@ definition = "Clustering molecules by their maximum common edge substructure."
 broader = ["clustering"]
 requires = ["mces"]
 code = ["Code/GraphMol/RascalMCES/RascalCluster.cpp", "Code/GraphMol/RascalMCES/RascalButinaCluster.cpp"]
+api = ["RascalCluster"]
 
 [[concept]]
 id = "diversity-picking"
@@ -1749,6 +1813,7 @@ synonyms = ["diverse subset", "maxmin", "pick diverse compounds", "select divers
 definition = "Choosing a subset of molecules that are as different from each other as possible."
 requires = ["fingerprint-similarity"]
 code = ["Code/SimDivPickers/MaxMinPicker.h#MaxMinPicker::lazyPick", "Code/SimDivPickers/LeaderPicker.h#LeaderPicker::lazyPick", "Code/SimDivPickers/HierarchicalClusterPicker.cpp"]
+api = ["MaxMinPicker", "LeaderPicker"]
 
 [[concept]]
 id = "enrichment-metrics"
@@ -1809,6 +1874,7 @@ label = "Molecular descriptor"
 synonyms = ["descriptor", "molecular property", "qsar descriptor", "calculate all descriptors"]
 definition = "A number computed from a structure, used to compare molecules or build models."
 code = ["rdkit/Chem/Descriptors.py", "Code/GraphMol/Descriptors/Property.cpp"]
+api = ["MolecularDescriptorCalculator", "descList", "_descList", "CalcMolDescriptors"]
 close_match = ["CHEMINF:000123", "EDAM:data_0847"]
 
 [[concept]]
@@ -1820,6 +1886,7 @@ definition = "The sum of the atomic weights, or the exact mass of the chosen iso
 broader = ["descriptor"]
 requires = ["periodic-table"]
 code = ["Code/GraphMol/Descriptors/MolDescriptors.cpp#calcAMW", "Code/GraphMol/Descriptors/MolDescriptors.cpp#calcExactMW"]
+api = ["MolWt", "ExactMolWt", "HeavyAtomMolWt", "CalcExactMolWt"]
 close_match = ["CHEMINF:000216", "EDAM:data_0844"]
 
 [[concept]]
@@ -1830,6 +1897,7 @@ synonyms = ["chemical formula", "elemental composition", "sum formula"]
 definition = "The number of atoms of each element, in Hill order."
 broader = ["descriptor"]
 code = ["Code/GraphMol/Descriptors/MolDescriptors.cpp#calcMolFormula"]
+api = ["CalcMolFormula"]
 close_match = ["CHEMINF:000042", "EDAM:data_0846"]
 
 [[concept]]
@@ -1840,6 +1908,7 @@ synonyms = ["octanol water partition coefficient", "partition coefficient", "lip
 definition = "The octanol-water partition coefficient and molar refractivity, estimated from Wildman-Crippen atom contributions."
 broader = ["descriptor"]
 code = ["Code/GraphMol/Descriptors/Crippen.cpp#calcCrippenDescriptors", "Code/GraphMol/Descriptors/Crippen.cpp"]
+api = ["MolLogP", "MolMR", "CalcCrippenDescriptors"]
 close_match = ["CHEMINF:000251"]
 
 [[concept]]
@@ -1850,6 +1919,7 @@ synonyms = ["tpsa", "polar surface area", "psa"]
 definition = "The surface area of polar atoms, estimated from fragment contributions."
 broader = ["descriptor"]
 code = ["Code/GraphMol/Descriptors/MolSurf.cpp#calcTPSA"]
+api = ["TPSA", "CalcTPSA", "_CalcTPSAContribs"]
 close_match = ["CHEMINF:000152"]
 
 [[concept]]
@@ -1860,6 +1930,7 @@ synonyms = ["labute asa", "accessible surface area", "molecular surface area"]
 definition = "Labute's approximate surface area, computed from bonds and radii without 3D coordinates."
 broader = ["descriptor"]
 code = ["Code/GraphMol/Descriptors/MolSurf.cpp#calcLabuteASA"]
+api = ["LabuteASA", "CalcLabuteASA", "pyLabuteASA", "_CalcLabuteASAContribs"]
 close_match = ["CHEMINF:000247"]
 
 [[concept]]
@@ -1871,6 +1942,7 @@ definition = "Surface area divided over bins of logP, refractivity, charge or E-
 broader = ["descriptor"]
 requires = ["surface-area"]
 code = ["Code/GraphMol/Descriptors/MolSurf.cpp#calcSlogP_VSA", "Code/GraphMol/Descriptors/MolSurf.cpp#calcPEOE_VSA", "rdkit/Chem/EState/EState_VSA.py"]
+api = ["SlogP_VSA*", "SMR_VSA*", "PEOE_VSA*", "EState_VSA*", "VSA_EState*"]
 
 [[concept]]
 id = "sasa"
@@ -1889,6 +1961,7 @@ synonyms = ["rule of five", "hydrogen bond donors", "hydrogen bond acceptors", "
 definition = "Counts of hydrogen-bond donors and acceptors used in the rule of five."
 broader = ["descriptor"]
 code = ["Code/GraphMol/Descriptors/Lipinski.cpp"]
+api = ["NumHDonors", "NumHAcceptors", "NumHeteroatoms", "HeavyAtomCount", "NOCount", "NHOHCount", "CalcNumHBD", "CalcNumHBA", "CalcNumLipinskiHBA", "CalcNumLipinskiHBD", "CalcNumHeteroatoms"]
 related_match = ["CHEMINF:000312"]
 
 [[concept]]
@@ -1899,6 +1972,7 @@ synonyms = ["rotatable bonds", "number of rotatable bonds", "molecular flexibili
 definition = "The number of single bonds that can rotate freely."
 broader = ["descriptor"]
 code = ["Code/GraphMol/Descriptors/Lipinski.cpp#calcNumRotatableBonds"]
+api = ["NumRotatableBonds", "CalcNumRotatableBonds"]
 close_match = ["CHEMINF:000254"]
 
 [[concept]]
@@ -1909,6 +1983,7 @@ synonyms = ["fsp3", "fraction csp3", "sp3 carbons", "saturation"]
 definition = "The share of carbon atoms that are sp3-hybridized."
 broader = ["descriptor"]
 code = ["Code/GraphMol/Descriptors/Lipinski.cpp#calcFractionCSP3"]
+api = ["FractionCSP3", "CalcFractionCSP3"]
 
 [[concept]]
 id = "ring-counts"
@@ -1919,6 +1994,7 @@ definition = "Counts of rings of each type, and of spiro and bridgehead atoms."
 broader = ["descriptor"]
 requires = ["ring-perception"]
 code = ["Code/GraphMol/Descriptors/Lipinski.cpp#calcNumRings", "Code/GraphMol/Descriptors/Lipinski.cpp#calcNumAromaticRings", "Code/GraphMol/Descriptors/Lipinski.cpp#calcNumSpiroAtoms", "Code/GraphMol/Descriptors/Lipinski.cpp#calcNumBridgeheadAtoms"]
+api = ["RingCount", "NumAromaticRings", "NumAliphaticRings", "NumSaturatedRings", "NumAromaticCarbocycles", "NumAromaticHeterocycles", "NumAliphaticCarbocycles", "NumAliphaticHeterocycles", "NumSaturatedCarbocycles", "NumSaturatedHeterocycles", "CalcNumRings"]
 close_match = ["CHEMINF:000380"]
 
 [[concept]]
@@ -1930,6 +2006,7 @@ definition = "A score from 0 to 1 that combines eight properties into one measur
 broader = ["descriptor"]
 requires = ["molecular-weight", "logp", "tpsa", "rotatable-bonds", "structural-alerts"]
 code = ["rdkit/Chem/QED.py#qed"]
+api = ["qed"]
 close_match = ["CHEMINF:000431"]
 
 [[concept]]
@@ -1971,6 +2048,7 @@ definition = "Numbers derived from the molecular graph, such as Balaban's J and 
 broader = ["descriptor"]
 requires = ["shortest-path"]
 code = ["rdkit/Chem/GraphDescriptors.py"]
+api = ["HallKierAlpha", "Kappa1", "Kappa2", "Kappa3", "BalabanJ", "BertzCT"]
 close_match = ["CHEMINF:000092"]
 
 [[concept]]
@@ -1981,6 +2059,7 @@ synonyms = ["chi index", "kier hall", "molecular connectivity", "kappa shape ind
 definition = "The Kier-Hall chi connectivity indices and kappa shape indices."
 broader = ["topological-indices"]
 code = ["Code/GraphMol/Descriptors/ConnectivityDescriptors.cpp"]
+api = ["Chi0*", "Chi1*", "Chi2*", "Chi3*", "Chi4*"]
 close_match = ["CHEMINF:000116", "CHEMINF:001543"]
 
 [[concept]]
@@ -1991,6 +2070,7 @@ synonyms = ["electrotopological state", "e state", "estate"]
 definition = "Electrotopological state values of atoms: their electronic state as changed by the rest of the molecule."
 broader = ["descriptor"]
 code = ["rdkit/Chem/EState/EState.py#EStateIndices", "rdkit/Chem/EState/Fingerprinter.py"]
+api = ["MaxEStateIndex", "MinEStateIndex", "MaxAbsEStateIndex", "MinAbsEStateIndex"]
 
 [[concept]]
 id = "bcut"
@@ -2082,6 +2162,7 @@ label = "Partial charge"
 synonyms = ["partial atomic charge", "atomic charge", "gasteiger", "gasteiger marsili", "charge equalization"]
 definition = "The charge on each atom, estimated by Gasteiger-Marsili equalization of electronegativity."
 code = ["Code/GraphMol/PartialCharges/GasteigerCharges.cpp#computeGasteigerCharges"]
+api = ["ComputeGasteigerCharges"]
 close_match = ["CHEMINF:000119"]
 
 [[concept]]
@@ -2119,6 +2200,7 @@ label = "Ligand RMSD"
 synonyms = ["docking pose rmsd", "ligand rmsd", "compare docked pose"]
 definition = "The RMSD between two poses of a ligand, without moving them."
 code = ["Contrib/CalcLigRMSD/CalcLigRMSD.py", "Code/GraphMol/MolAlign/AlignMolecules.cpp#CalcRMS"]
+api = ["CalcRMS", "GetBestRMS", "GetConformerRMSMatrix", "GetAllConformerBestRMS"]
 related = ["torsion-fingerprint-deviation"]
 
 [[concept]]
@@ -2128,3 +2210,44 @@ label = "Installing RDKit"
 synonyms = ["install", "installation", "build from source", "conda", "compile"]
 definition = "Installing a binary package of RDKit or building it from source."
 code = ["Docs/Book/Install.md"]
+api = ["rdkitVersion", "RDDataDir", "RDContribDir"]
+
+[[concept]]
+id = "bond-type"
+kind = "property"
+label = "Bond type"
+synonyms = ["bond order", "single double triple aromatic bond"]
+definition = "Whether a bond is single, double, triple, aromatic, dative, ..., and the number that stands for it."
+related = ["bond", "bond-perception"]
+code = ["Code/GraphMol/Bond.cpp#Bond::getBondTypeAsDouble"]
+api = ["BondType"]
+
+[[concept]]
+id = "numpy-conversion"
+kind = "process"
+label = "NumPy conversion"
+synonyms = ["fingerprint to numpy array", "convert to numpy"]
+definition = "Copying a fingerprint into a NumPy array, for example as the input of a machine learning model."
+input = ["bit-vector", "count-vector"]
+related = ["fingerprint"]
+code = ["Code/DataStructs/Wrap/DataStructs.cpp"]
+api = ["ConvertToNumpyArray"]
+
+[[concept]]
+id = "logging"
+kind = "process"
+label = "Logging"
+synonyms = ["log messages", "silence warnings", "suppress warnings", "turn off rdkit warnings", "disable log"]
+definition = "Warnings and errors that RDKit prints, and how to silence or redirect them."
+code = ["Code/RDGeneral/RDLog.cpp#disable_logs", "Code/RDGeneral/RDLog.cpp#enable_logs", "rdkit/RDLogger.py"]
+api = ["DisableLog", "EnableLog", "BlockLogs", "RDLogger", "logger", "LogToPythonLogger", "CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
+
+[[concept]]
+id = "formal-charge"
+kind = "property"
+label = "Formal charge"
+synonyms = ["net charge", "total charge of a molecule"]
+definition = "The charge drawn on the atoms, and their sum over a molecule."
+related = ["neutralization", "partial-charge"]
+code = ["Code/GraphMol/MolOps.cpp#getFormalCharge"]
+api = ["GetFormalCharge", "getFormalCharge"]
