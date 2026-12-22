@@ -16,7 +16,7 @@ function you expected to find.
 ## Development setup
 
 ```bash
-git clone https://github.com/rezabagher/rdkit-rag.git
+git clone https://github.com/guillaume-osmo/rdkit-rag.git
 cd rdkit-rag
 python -m venv .venv
 source .venv/bin/activate

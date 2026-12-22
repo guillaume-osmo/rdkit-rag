@@ -1,6 +1,6 @@
 # rdkit-rag
 
-[![tests](https://github.com/rezabagher/rdkit-rag/actions/workflows/tests.yml/badge.svg)](https://github.com/rezabagher/rdkit-rag/actions/workflows/tests.yml)
+[![tests](https://github.com/guillaume-osmo/rdkit-rag/actions/workflows/tests.yml/badge.svg)](https://github.com/guillaume-osmo/rdkit-rag/actions/workflows/tests.yml)
 
 rdkit-rag is a local question-answering tool for the
 [RDKit](https://github.com/rdkit/rdkit) cheminformatics codebase. RDKit is a
@@ -17,6 +17,9 @@ with no API keys or cloud services. Developers can explore an unfamiliar
 codebase in natural language and check every claim against the real source.
 
 rdkit-rag is an independent project, not part of RDKit.
+
+This is a fork of [rezabagher/rdkit-rag](https://github.com/rezabagher/rdkit-rag)
+that adds an ontology of RDKit's concepts and support for projects that use RDKit.
 
 This is a beta release (0.1). It favors simplicity and readability over
 completeness - see [Current limitations](#current-limitations).
@@ -86,14 +89,22 @@ embedding model.
 ## Installation
 
 ```bash
-git clone https://github.com/rezabagher/rdkit-rag.git
-cd rdkit-rag
-pip install -e ".[dev]"
+pip install "git+https://github.com/guillaume-osmo/rdkit-rag.git"
 ```
 
 This installs the `rdkit-rag` CLI along with its runtime dependencies
 (`typer`, `pydantic`, `sentence-transformers`, `numpy`, `scipy`, `ollama`,
-`python-dotenv`) and `pytest` for running the test suite.
+`python-dotenv`). A separate virtual environment is best, because
+`sentence-transformers` brings in PyTorch. To update to the latest version,
+add `--force-reinstall --no-deps`.
+
+To change the code or run the tests, install from a clone instead:
+
+```bash
+git clone https://github.com/guillaume-osmo/rdkit-rag.git
+cd rdkit-rag
+pip install -e ".[dev]"
+```
 
 Without an NVIDIA GPU, install the CPU-only build of PyTorch first; it is
 about 2 GB smaller than the default:

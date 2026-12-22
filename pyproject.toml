@@ -35,9 +35,8 @@ dependencies = [
 dev = ["pytest>=8.0", "rdflib>=7.0", "ruff==0.17.6"]
 
 [project.urls]
-Homepage = "https://github.com/rezabagher/rdkit-rag"
-Issues = "https://github.com/rezabagher/rdkit-rag/issues"
-Changelog = "https://github.com/rezabagher/rdkit-rag/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/guillaume-osmo/rdkit-rag"
+Changelog = "https://github.com/guillaume-osmo/rdkit-rag/blob/main/CHANGELOG.md"
 
 [project.scripts]
 rdkit-rag = "rdkit_rag.cli:app"
